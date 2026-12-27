@@ -1,8 +1,8 @@
-# V2.4 RC 玩家模型与换人战斗
+# V2.5 玩家模型与换人战斗
 
 ## 先体验一轮连携
 
-使用 Minecraft Java 1.21.1、NeoForge 21.1.268 和 sunmint-2.4.0.jar。选择独立的非和平难度测试世界，开启指令。多人测试时两端装完全相同的 JAR。不要和其他 sunmint 版本同时加载。
+使用 Minecraft Java 1.21.1、NeoForge 21.1.268 和 sunmint-2.5.0.jar。选择独立的非和平难度测试世界，开启指令。多人测试时两端装完全相同的 JAR。不要和其他 sunmint 版本同时加载。
 
 ~~~text
 /give @s sunmint:dawn_sword

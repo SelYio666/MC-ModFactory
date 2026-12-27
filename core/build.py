@@ -13,7 +13,7 @@ from .schema import identifier, read, require, unique
 from toolchain.tools import asset_pack, gametest_report as gt
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '2.4.0-rc.1'
+VERSION = '2.5.0'
 GAMECHECK = 'GAME_TEST_REPORT.json'
 RECEIPT = 'RELEASE_RECEIPT.json'
 MANIFEST = 'assets_manifest.json'
@@ -29,6 +29,11 @@ def inspect_assets(folder):
     pngs = {f for f in textures.glob('*') if f.suffix.lower()=='.png'}
     require(all(f.is_file() and f.resolve()==f for f in pngs), '项目贴图必须是普通文件')
     summary = dict(state='undeclared', external_png=len(pngs), count=0)
+    config = folder/'project.json'
+    roles = read(config).get('characters', []) if config.is_file() else []
+    refs = [role['mesh'] for role in roles if 'mesh' in role]
+    if refs:
+        summary['converted_meshes'] = len(refs)
     if not manifest_path.exists():
         return summary, None
     raw = manifest_path.read_bytes()
@@ -44,6 +49,9 @@ def inspect_assets(folder):
                 f"素材许可不允许分发 {item['path']}")
     missing = sorted(f.name for f in pngs - {a['file'] for a in items})
     require(not missing, '素材清单缺少外部 PNG '+', '.join(missing))
+    for digest in refs:
+        require(any(a['path']==f'meshes/{digest}.zip' and a['sha256']==digest for a in items),
+                f'素材清单缺少转换模型 meshes/{digest}.zip')
     summary.update(state='checked', count=len(items), sha256=sha(raw))
     return summary, raw
 

@@ -16,7 +16,7 @@ def valid_text(s,limit):
 
 
 def source(role):
-    data={k:v for k,v in role.items() if k not in ('skin','model')}
+    data={k:v for k,v in role.items() if k not in ('skin','model','mesh')}
     if 'model' in role:
         data['lengths']={k:v['length'] for k,v in role['model']['clips'].items()}
     return encode(data)
@@ -63,7 +63,9 @@ def skin(role):
 
 
 def check_role(r):
-    fields(r,'id name color hair power guard switchTicks startPoints killsPerPoint tree hud poses','skin model battle',at='角色')
+    fields(r,'id name color hair power guard switchTicks startPoints killsPerPoint tree hud poses','skin model battle mesh',at='角色')
+    if 'mesh' in r:
+        require(isinstance(r['mesh'], str) and re.fullmatch('[a-f0-9]{64}', r['mesh']), '转换模型的摘要无效')
     if 'model' in r:
         from .models import check_model
         check_model('characters',r['model'])

@@ -12,6 +12,8 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import static factory.mod_@ID@.FactoryRoles.*;
 
@@ -19,6 +21,14 @@ import static factory.mod_@ID@.FactoryRoles.*;
 final class FactoryAvatar {
     private static final Map<String,FactoryRig<Player>> models=new HashMap<>();
     private static final Set<String> failed=new HashSet<>();
+
+    @SubscribeEvent public static void reload(RegisterClientReloadListenersEvent event){
+        event.registerReloadListener((ResourceManagerReloadListener) resources -> {
+            FactoryMesh.clear();
+            models.clear();
+            failed.clear();
+        });
+    }
 
     static void animate(FactoryRig<Player> model,Role r,Frame f,float age,float weight,float swing,float elapsed){
         String key=swing>=0?"attack":weight>.05f?"walk":"idle";
@@ -37,6 +47,10 @@ final class FactoryAvatar {
             || p.isSleeping() || p.isPassenger() || p.isFallFlying() || p.isSwimming()
             || p.isCrouching() || p.isUsingItem() || p.isAutoSpinAttack())return;
         var r=ALL[f.role()];
+        if(FactoryMesh.render(e,r.id(),f)){
+            e.setCanceled(true);
+            return;
+        }
         if(r.lengths()==null)return;
         var mc=Minecraft.getInstance();
         if(failed.contains(r.id()))return;

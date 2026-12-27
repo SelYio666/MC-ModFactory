@@ -51,9 +51,9 @@ function prodRender(){
  <div id="prodEngines" class="prod-card"><div class="prod-row"><h2>${ic('plugin')} Foreman</h2><span class="prod-pill ${prodInfo.agents.length?'ok':'wait'}">${prodInfo.agents.length} 个入口</span></div>
  <p id="prodNotice">${esc(prodInfo.message)}</p><p class="prod-hint">每轮先预览提示词。通过本地校验和独立评审后，才可整批写入。</p></div>
  <div class="prod-card"><h2>${ic('cube')} 模型与动作检查</h2>
- <p>本机读取 PMX、VMD 或 ZIP，检查骨骼、动作轨道和贴图引用。只做清点，不上传、不转换。</p>
+ <p>本机读取 PMX、VMD 或 ZIP，检查骨骼、动作轨道和贴图引用。此处只做清点。需要绑定玩家角色时，请使用模型与动作转换。</p>
  <input hidden id="prodFile" type="file" accept=".zip,.pmx,.vmd">
- <div class="prod-actions">${btn('prod_file','选择文件','folder')}${btn('prod_sources','扫描 sources')}</div>
+ <div class="prod-actions">${btn('prod_file','选择文件','folder')}${btn('prod_sources','扫描 sources')}${btn('mesh','转换模型','cube')}</div>
  <p class="prod-hint">文件上限 8 MiB。更大的模型请解压至项目下的 sources 目录。</p></div>
  <div class="prod-card"><h2>${ic('check')} 构建验收</h2>
  <p>测试通过后，在构建目录中生成 GameTest 报告和技术验收回执。素材许可需单独确认。</p>

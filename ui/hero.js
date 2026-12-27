@@ -46,7 +46,7 @@ function heroView(){
  const rig=r.model;
  if(view==='relay' && r.battle)hero.clip=relayClip(r,hero.move||'entry');
  if(!rig&&!Object.hasOwn(clips20,hero.clip))hero.clip='idle';
- const basic=avatarPanel(r)+`<div class="card"><div class="line cardtitle"><h2>${ic('hero')}角色资料</h2><button id="roleImport">导入</button><button id="roleExport">导出</button></div>
+ const basic=(r.mesh?'<p class="artnote">已绑定 PMX。游戏优先显示转换模型。请在「模型与动作转换」查看网格与动作，此处预览原始外观。导出角色后请一并复制项目的 meshes 目录。</p>':'')+avatarPanel(r)+`<div class="card"><div class="line cardtitle"><h2>${ic('hero')}角色资料</h2><button id="roleImport">导入</button><button id="roleExport">导出</button></div>
  <div class="hfields">${heroText('name','角色名称',r.name)}${heroText('id','角色 ID',r.id,48,index>=0)}
  ${heroColor('color','服装主色',r.color)}${heroColor('hair','发色',r.hair)}</div>
  <div class="row hpad"><button id="uploadSkin">${ic('upload')}${r.skin?'替换':'导入'}皮肤</button>${r.skin?'<button id="resetSkin">恢复配色</button>':''}<a id="skinExport" download="${esc(r.id||'player')}.png">导出 PNG</a></div>

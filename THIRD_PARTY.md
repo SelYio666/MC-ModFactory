@@ -15,7 +15,9 @@
 
 分享时请遵守 [Minecraft EULA](https://www.minecraft.net/en-us/eula) 与 [Minecraft 使用指南](https://www.minecraft.net/en-us/usage-guidelines)。发布页面需注明项目维护者及有效联系渠道，并明确说明与 Mojang、Microsoft 的关系。
 
-## V2.4 RC 外部服务与示例
+## V2.5 外部服务与示例
+
+星芽演示由本仓库的 core/starbud.py 在内存中生成，按仓库 MIT 许可提供。网格转换可以使用本机安装的 Pillow 将 JPEG、BMP、TGA 等贴图转为 PNG。用户导入的模型、动作、贴图分别遵循原授权。
 
 本版提供 Foreman 适配代码。Node.js、Foreman、各家客户端、登录配置和运行历史均由使用者在本机独立管理。使用前请确认各服务的数据和费用条款。松风林地示例包含经复核的 AI 辅助生成配置和本项目的原创模型。工作台中的部分模块经过多个 AI 协作编写、整合和自动化测试。分发自己的模组前请核对输入素材与服务条款。
 

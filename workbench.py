@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from core.studio import Studio, ROOT, pretty, require
 
 WEB = ROOT/'ui'
-PAGES = {'/production.js':('production.js','text/javascript'), '/production.css':('production.css','text/css'),
+PAGES = {'/mesh.js':('mesh.js','text/javascript'), '/mesh.css':('mesh.css','text/css'), '/production.js':('production.js','text/javascript'), '/production.css':('production.css','text/css'),
          '/home.js':('home.js','text/javascript'), '/home.css':('home.css','text/css'),
          '/ai.js':('ai.js','text/javascript'), '/ai.css':('ai.css','text/css'), '/relay.js':('relay.js','text/javascript'), '/hero.css':('hero.css','text/css'), '/hero.js':('hero.js','text/javascript'), '/actions.js':('actions.js','text/javascript'), '/arts.css':('arts.css','text/css'), '/arts.js':('arts.js','text/javascript'), '/combat.js':('combat.js','text/javascript'), '/studio.js':('studio.js','text/javascript'), '/viewport.js':('viewport.js','text/javascript'),
          '/studio.css':('studio.css','text/css'), '/': ('index.html','text/html'), '/gear.js':('gear.js','text/javascript'), '/app.js':('app.js','text/javascript'),
@@ -48,15 +48,21 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(403,b'{}')
         try:
             size = int(self.headers.get('Content-Length',0))
-            require(0<size<=12*1024*1024,'请求过大')
+            require(0<size<=48*1024*1024,'请求过大')
             q = json.loads(self.rfile.read(size))
+            converting = q['action'] in ('mesh_preview','mesh_current')
+            require(size<=12*1024*1024 or converting,'请求过大')
             if q['action']=='quit':
                 require(self.server.studio.status().get('state')!='running','请先等待构建完成')
                 result = True
                 threading.Thread(target=self.server.shutdown,daemon=True).start()
             else:
                 result = self.server.studio.dispatch(q)
-            raw = pretty(dict(value=result))
+            if converting:
+                from core.mesh import encoded
+                raw = encoded(dict(value=result))
+            else:
+                raw = pretty(dict(value=result))
         except Exception as exc:
             return self.respond(400,pretty(dict(error=str(exc) or '请检查输入')))
         self.respond(200,raw)
@@ -77,7 +83,7 @@ if __name__=='__main__':
     args = ap.parse_args()
     with server(args.port) as http:
         url = 'http://'+http.host+'/'
-        print('MC-ModFactory V2.4 RC   '+url+'\n请保留此窗口，退出请在工作台中点击电源按钮或按 Ctrl+C。',flush=True)
+        print('MC-ModFactory V2.5   '+url+'\n请保留此窗口，退出请在工作台中点击电源按钮或按 Ctrl+C。',flush=True)
         if not args.no_browser:
             webbrowser.open(url)
         try:

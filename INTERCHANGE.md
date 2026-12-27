@@ -1,4 +1,4 @@
-# V2.4 RC 模型导入与连招制作
+# V2.5 模型导入与连招制作
 
 本页以未切换角色时的武器基础参数为准。启用[独立战斗](RELAY.md)后，当前角色有自己的能量、回能速率和冷却倍率。
 
@@ -66,7 +66,7 @@ API 1 的 weapons 条目可以带 combo 对象。window 是 2–200 刻的衔接
 
 ## 游戏内验证
 
-使用独立的 Minecraft Java 1.21.1、NeoForge 21.1.268 测试实例，双方使用相同的示例模组 sunmint-2.4.0.jar，同一模组 ID 只装一个版本。开启指令后执行以下命令。
+使用独立的 Minecraft Java 1.21.1、NeoForge 21.1.268 测试实例，双方使用相同的示例模组 sunmint-2.5.0.jar，同一模组 ID 只装一个版本。开启指令后执行以下命令。
 
 ~~~text
 /give @s sunmint:dawn_sword

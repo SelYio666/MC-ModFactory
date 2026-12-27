@@ -1,4 +1,4 @@
-"""MC-ModFactory 1.5 | Python 3.11+"""
+"""MC-ModFactory 2.5 | Python 3.11+"""
 import argparse
 import os
 import subprocess
@@ -179,7 +179,7 @@ def desktop(path,edit=False):
 def menu():
     while True:
         try:
-            print('\nMC-ModFactory V2.4 RC     Minecraft 1.21.1  /  NeoForge 21.1.268')
+            print('\nMC-ModFactory V2.5     Minecraft 1.21.1  /  NeoForge 21.1.268')
             names = projects()
             print('项目  ' + '   '.join(names))
             print('1 新建项目   2 添加内容   3 编辑配置   4 检查项目   5 生成源码')
@@ -212,12 +212,27 @@ def menu():
 
 
 def main():
-    ap = argparse.ArgumentParser(description='MC-ModFactory V2.4 RC · NeoForge 1.21.1')
+    ap = argparse.ArgumentParser(description='MC-ModFactory V2.5 · NeoForge 1.21.1')
     sub = ap.add_subparsers(dest='cmd')
     sub.add_parser('menu',help='中文菜单')
     sub.add_parser('doctor',help='检查环境')
     init = sub.add_parser('setup',help='初始化示例工程及本地物品索引')
     init.add_argument('--online',action='store_true',help='允许下载首次编译所需依赖')
+    mesh = sub.add_parser('mesh',help='转换 PMX/VMD 并绑定玩家角色')
+    mesh.add_argument('id')
+    mesh.add_argument('role')
+    mesh.add_argument('files',type=Path,nargs='*')
+    mesh.add_argument('--height',type=float,default=1.8)
+    mesh.add_argument('--clip',default='idle')
+    mesh.add_argument('--model',help='包内 PMX 路径')
+    mesh.add_argument('--motion',help='包内 VMD 路径')
+    mesh.add_argument('--aliases',type=Path,help='骨骼名称映射 JSON')
+    which = mesh.add_mutually_exclusive_group()
+    which.add_argument('--static',action='store_true',help='仅转换 PMX，忽略包内 VMD')
+    which.add_argument('--motion-only',action='store_true',help='仅替换已绑定模型的指定动作')
+    mesh.add_argument('--demo',action='store_true',help='原创星芽演示')
+    mesh.add_argument('--fallback',action='store_true',help='缺图时保留材质色')
+    mesh.add_argument('--apply',action='store_true',help='确认保存')
     sub.add_parser('list',help='列出项目')
     new = sub.add_parser('new',help='新建项目')
     new.add_argument('id')
@@ -231,6 +246,9 @@ def main():
     a = ap.parse_args()
     if a.cmd in ('menu',None):
         menu()
+    elif a.cmd=='mesh':
+        from core.mesh import cli
+        cli(ROOT,a)
     elif a.cmd=='setup':
         setup(a.online)
     elif a.cmd=='list':

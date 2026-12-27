@@ -160,7 +160,7 @@ def render(folder):
                ROLE_COOL='',ROLE_LOCK='',ROLE_GATE='',ROLE_GAIN='',DODGE_POSE='',CHARGE_POSE='',ULTIMATE_POSE='')
     if roles:
         from .roles import skin as role_skin, source
-        extra.extend(['FactoryRoles','FactoryRoleClient','FactorySmokeRoles','FactoryRelay','FactoryAvatar'])
+        extra.extend(['FactoryRoles','FactoryRoleClient','FactorySmokeRoles','FactoryRelay','FactoryAvatar','FactoryMesh'])
         if not p.get('mobs'):extra.append('FactoryRig')
         ctx['ROLE_DURATION']='FactoryRelay.duration(p,ticks)'
         ctx['ROLE_BANK']='if(FactoryRelay.active(p))return FactoryRelay.bank(p);'
@@ -201,6 +201,9 @@ def render(folder):
             'required':True,'minVersion':'0.8','package':f'factory.mod_{mid}.mixin',
             'compatibilityLevel':'JAVA_21','client':mixins,'injectors':{'defaultRequire':1}})
         for r in roles:
+            if 'mesh' in r:
+                from .mesh import resources
+                sources.update(resources(folder, r, assets))
             if 'model' in r:
                 name=r['id']
                 model,image=material(r['model'],64,sources,assets,'characters',name)

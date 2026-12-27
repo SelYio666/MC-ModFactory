@@ -42,7 +42,7 @@ const clone=v=>structuredClone(v), str=v=>JSON.stringify(v,null,2);
 const btn=(act,text,icon='',cls='',attrs='')=>`<button type="button" data-act="${act}" class="${cls}" ${attrs}>${icon?ic(icon):''}${text}</button>`;
 const bare=(act,icon,label)=>btn(act,'',icon,'plain',`title="${label}" aria-label="${label}"`);
 const sprite=(src,alt='')=>src?`<img src="${esc(src)}" alt="${esc(alt)}">`:ic('cube');
-const kinds={production:'多 AI 生产中心',home:'项目首页',characters:'角色',weapons:'武器',armor:'护甲',mobs:'生物',items:'物品',blocks:'方块',recipes:'配方',settings:'项目设置',history:'构建记录'};
+const kinds={mesh:'模型与动作转换',production:'多 AI 生产中心',home:'项目首页',characters:'角色',weapons:'武器',armor:'护甲',mobs:'生物',items:'物品',blocks:'方块',recipes:'配方',settings:'项目设置',history:'构建记录'};
 const types={shaped:'有序合成',shapeless:'无序合成',smelting:'熔炉',blasting:'高炉',smoking:'烟熏炉',campfire_cooking:'营火'};
 const modes={build:'构建 JAR',generate:'生成源码',test:'构建并测试'};
 const symbols={characters:'hero',weapons:'sword',armor:'armor',mobs:'mob',items:'gem',blocks:'cube',recipes:'grid',food:'food',settings:'settings',history:'history'};
@@ -121,7 +121,7 @@ async function load(id){
 function select(g,i=-1,newDraft=null,tab='edit'){
  if(g==='characters')resetHero();
  airTrack=false;branchIndex=-1;special='ultimate';kind=g;index=i;view=tab;zoom=10;textureEdit=undefined;dirty=false;
- if(g==='history'||g==='home'||g==='production')draft={};
+ if(g==='history'||g==='home'||g==='mesh'||g==='production')draft={};
  else if(g==='settings')draft={name:P.name,en:P.en||'',version:P.version,license:P.license||'All Rights Reserved'};
  else draft=clone(newDraft||P[g][i]);
  closed.delete(g);tree();side.classList.remove('show');main.scrollTop=0;
@@ -222,6 +222,8 @@ function draw(){
  $('#crumb').innerHTML=`<span class="ell">${esc(P.name)}</span>${ic('right')}<b>${kinds[kind]}</b>`;
  $('#home').setAttribute('aria-current',kind==='home'?'page':'false');
  $('#factory').setAttribute('aria-current',kind==='production'?'page':'false');
+ $('#meshTab').setAttribute('aria-current',kind==='mesh'?'page':'false');
+ if(kind==='mesh'){meshView();return}
  if(kind==='production'){productionView().catch(error);return}
  if(kind==='home'){homeView();return}
  if(kind==='history'){main.innerHTML='<p>正在读取构建记录…</p>';historyView().catch(error);return}
@@ -338,6 +340,7 @@ function chooseColor(c){
 }
 async function click(el){
  const {act,group,i,value,run}=el.dataset;
+ if(act.startsWith('mesh_'))return meshAction(act);
  if(act.startsWith('prod_'))return productionAction(act,el);
  switch(act){
   case 'ai':ensureSaved();await openAIStudio(({weapons:'weapon',mobs:'mob',history:'diagnose'})[kind]||'character');break;
@@ -369,7 +372,7 @@ async function click(el){
   case 'pick':if(guard())select(group,+i);break;
   case 'backups':ensureSaved();await backupView();break;
   case 'restore':ensureSaved();await restoreView(el);break;
-  case 'production':case 'home':case 'settings':case 'history':if(guard())select(act);break;
+  case 'mesh':case 'production':case 'home':case 'settings':case 'history':if(guard())select(act);break;
   case 'geckoExport':saveObject(await api('gecko',{model:draft.model}),(draft.id||'entity')+'.animation.json');break;
   case 'newCombo':case 'singleCombo':case 'removeCombo':case 'exportCombo':case 'importCombo':await comboAction(act);break;
   case 'loadModel':case 'exportModel':case 'removeModel':case 'sampleModel':case 'blankModel':await modelAction(act);break;

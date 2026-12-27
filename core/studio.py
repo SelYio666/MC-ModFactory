@@ -58,6 +58,7 @@ class Studio:
         self.assistant=Assistant(self)
         from .production import Production
         self.production = Production(self)
+        self.mesh_previews = {}
         self.job = {}
         self.current = None
 
@@ -108,6 +109,11 @@ class Studio:
 
     def write(self, folder, p, changed, png):
         validate(p,folder.name)
+        from .mesh import location
+        for role in p.get('characters', []):
+            if 'mesh' in role:
+                require(location(folder,role['mesh']).is_file(),
+                        '缺少角色绑定的转换包，请从原项目复制 meshes 目录或先解除绑定')
         path = folder/'project.json'
         backup = plain(folder/'history')/(time.strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:8])
         backup.mkdir(parents=True)
@@ -262,6 +268,11 @@ class Studio:
                 if os.name=='nt':
                     os.startfile(d)
                 return str(d)
+            if action.startswith('mesh_'):
+                from .mesh import dispatch
+                require(self.job.get('state')!='running','请先等构建结束')
+                require(digest(folder)==q.get('rev'),'项目已变化，请刷新')
+                return dispatch(self, folder, q)
             require(action in ('save','build','check','restore'),'此操作不可用')
             require(digest(folder)==q.get('rev'),'磁盘文件已更改。请刷新工作台，再重新编辑。')
             if action=='check':
@@ -271,7 +282,9 @@ class Studio:
                 checked = assets['state']=='checked'
                 detail = (f"已校验清单中的 {assets['count']} 项素材来源、许可与摘要。" if checked else
                           f"外部 PNG 共 {assets['external_png']} 个，未提供 assets_manifest.json。发布前请确认授权。")
-                checks.append(dict(level='ok' if checked or not assets['external_png'] else 'warn',
+                if assets.get('converted_meshes'):
+                    detail += f" 包含 {assets['converted_meshes']} 个转换模型，请一并确认模型、贴图及动作的授权。"
+                checks.append(dict(level='ok' if checked or not (assets['external_png'] or assets.get('converted_meshes')) else 'warn',
                                    title='外部素材',detail=detail))
                 return dict(files=len(files),tasks=len(plan['tasks']),fingerprint=plan['fingerprint'],checks=checks)
             require(self.job.get('state')!='running','构建进行中，请完成后再操作')

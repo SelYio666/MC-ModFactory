@@ -92,12 +92,17 @@ def texture(folder, entry, block):
     return check_png(data, f.name)
 
 
-def check_png(data, filename, *, model=False):
-    require(len(data) <= 4_194_304, '贴图不能超过 4 MB')
+def check_png(data, filename, *, model=False, mesh=False):
+    limit = 32 if mesh else 4
+    require(len(data)<=limit*1024**2, f'贴图不能超过 {limit} MiB')
     msg = f'{filename} 请使用正方形 16 到 512 像素的 8 位 RGB 或 RGBA 非交错 PNG'
+    if mesh:
+        msg = f'{filename} 请使用 1–4096 像素的 8 位 RGB 或 RGBA 非交错 PNG'
     require(data.startswith(SIGNATURE) and len(data) > 45 and data[12:16] == b'IHDR', msg)
     w,h,bits,mode,compression,flt,interlace = struct.unpack('>IIBBBBB',data[16:29])
     size_ok = 1 <= w <= 512 and 1 <= h <= 512 if model else w == h and w in (16,32,64,128,256,512)
+    if mesh:
+        size_ok = 1 <= w <= 4096 and 1 <= h <= 4096
     require(size_ok and bits == 8 and mode in (2,6) and
             not (compression or flt or interlace), msg)
     pos, raw = 8, bytearray()

@@ -1,6 +1,6 @@
 # 制作立体模型、骨骼动画和武器技能
 
-V2.4 RC 使用 Minecraft Java 1.21.1 的方块模型和 NeoForge 21.1.268。编辑器离线运行，不依赖第三方图形库。生成的模组不需要安装 GeckoLib。
+V2.5 使用 Minecraft Java 1.21.1 的方块模型和 NeoForge 21.1.268。编辑器离线运行，不依赖第三方图形库。生成的模组不需要安装 GeckoLib。
 
 ## 用两分钟看懂示例
 
@@ -56,11 +56,11 @@ V2.4 RC 使用 Minecraft Java 1.21.1 的方块模型和 NeoForge 21.1.268。编�
 
 - 在模型标签中导入或导出工作台专用的 .model.json。模型导入合计上限 4 MiB。对照 [守卫骨架及关键帧](examples/sentinel.model.json) 和 [立体短剑](examples/saber.model.json)。另支持 Blockbench 方块工程及 GeckoLib 数值动画，见 [格式与连招说明](INTERCHANGE.md)。不支持 PMX、FBX、glTF 和任意网格。
 - 模型导出仅含模型及其动作，不含物品属性或技能。在项目、预设中将其写入对应条目的 model。要分享完整资源，可参照 [星辉铸造所](examples/foundry.json) 制作 [API 1 数据插件](PLUGINS.md)。导入插件请用「插件管理」，导入单个模型请用模型标签里的「导入」。
-- 新版可打开旧项目副本。使用扩展字段的项目应保留在 V2.4 RC，旧工具不识别这些字段。为免覆盖旧版示例，请将自己的项目复制到 V2.4 RC 下的 projects 目录并保留唯一 ID。
+- 新版可打开旧项目副本。使用扩展字段的项目应保留在 V2.5，旧工具不识别这些字段。为免覆盖旧版示例，请将自己的项目复制到 V2.5 下的 projects 目录并保留唯一 ID。
 
 ## 客户端试玩
 
-将 sunmint-2.4.0.jar 放入单独的 NeoForge 1.21.1 测试实例，移除该实例中旧版同 ID 的示例 JAR。打开允许指令的世界，使用以下指令。守卫沿用僵尸行为，建议在非和平难度、有遮蔽的地方观察。
+将 sunmint-2.5.0.jar 放入单独的 NeoForge 1.21.1 测试实例，移除该实例中旧版同 ID 的示例 JAR。打开允许指令的世界，使用以下指令。守卫沿用僵尸行为，建议在非和平难度、有遮蔽的地方观察。
 
 ~~~text
 /give @s sunmint:dawn_sword

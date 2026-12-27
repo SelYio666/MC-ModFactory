@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 from core.toolchain import wrapper_files
 from core.schema import require
 
-NAME = 'MC-ModFactory-2.4.0-rc.1'
+NAME = 'MC-ModFactory-2.5.0'
 FILES = ROOT/'tools'/'release-files.txt'
 
 
@@ -42,7 +42,9 @@ def collect():
              'templates/FactorySmokeGear.java','PLUGINS.md','examples/aurora.json',
              'templates/FactoryRig.java','templates/FactorySkill.java','templates/FactoryMotion.java',
              'templates/FactorySmokeSkill.java','core/models.py','ui/studio.js','ui/viewport.js','ui/studio.css',
-             'core/roles.py','templates/FactoryRoles.java','templates/FactoryRoleClient.java',
+             'MESH.md','core/mesh.py','core/pmx_mesh.py','core/starbud.py','core/texture_resolver.py',
+             'core/vmd_motion.py','templates/FactoryMesh.java','tests/test_pmx_mesh.py','tests/test_mesh.py',
+             'ui/mesh.js','ui/mesh.css','core/roles.py','templates/FactoryRoles.java','templates/FactoryRoleClient.java',
              'templates/FactorySkinMixin.java','templates/FactoryPoseMixin.java','templates/FactorySmokeRoles.java',
              'examples/tide.character.json','examples/ember.character.json','ui/hero.js',
              'ui/hero.css','tests/test_roles.py','CHARACTERS.md',
