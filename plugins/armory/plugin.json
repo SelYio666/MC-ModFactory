@@ -1,0 +1,84 @@
+{
+  "api": 1,
+  "id": "armory",
+  "name": "锻造工坊",
+  "version": "1.0.0",
+  "description": "剑、大剑、长枪、战斧和镰刀",
+  "presets": [
+    {
+      "group": "weapons",
+      "entry": {
+        "id": "dawn_sword",
+        "name": "曙光短剑",
+        "en": "Dawn Sword",
+        "shape": "sword",
+        "material": "iron",
+        "damage": 7,
+        "speed": 1.8,
+        "reach": 3,
+        "durability": 480,
+        "color": "#56DDB2"
+      }
+    },
+    {
+      "group": "weapons",
+      "entry": {
+        "id": "dawn_greatsword",
+        "name": "赤焰大剑",
+        "en": "Dawn Greatsword",
+        "shape": "greatsword",
+        "material": "diamond",
+        "damage": 12,
+        "speed": 0.9,
+        "reach": 3.8,
+        "durability": 1700,
+        "color": "#FF835C"
+      }
+    },
+    {
+      "group": "weapons",
+      "entry": {
+        "id": "dawn_spear",
+        "name": "霜芒长枪",
+        "en": "Dawn Spear",
+        "shape": "spear",
+        "material": "iron",
+        "damage": 6,
+        "speed": 1.25,
+        "reach": 4.4,
+        "durability": 620,
+        "color": "#65CBF4"
+      }
+    },
+    {
+      "group": "weapons",
+      "entry": {
+        "id": "dawn_axe",
+        "name": "熔金战斧",
+        "en": "Dawn Axe",
+        "shape": "axe",
+        "material": "gold",
+        "damage": 10,
+        "speed": 1,
+        "reach": 3,
+        "durability": 250,
+        "color": "#FFB53C"
+      }
+    },
+    {
+      "group": "weapons",
+      "entry": {
+        "id": "dawn_scythe",
+        "name": "暮影镰刀",
+        "en": "Dawn Scythe",
+        "shape": "scythe",
+        "material": "netherite",
+        "damage": 9,
+        "speed": 1.1,
+        "reach": 4.2,
+        "durability": 2100,
+        "color": "#B194FF"
+      }
+    }
+  ]
+}

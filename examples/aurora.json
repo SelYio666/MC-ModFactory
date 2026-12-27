@@ -1,0 +1,54 @@
+{
+  "api": 1,
+  "id": "aurora",
+  "name": "极光远征",
+  "version": "1.0.0",
+  "description": "演示插件 · 跨分类预设",
+  "presets": [
+    {
+      "group": "weapons",
+      "entry": {
+        "id": "aurora_lance",
+        "name": "极光战枪",
+        "en": "Aurora Lance",
+        "shape": "spear",
+        "material": "iron",
+        "damage": 8,
+        "speed": 1.25,
+        "reach": 4.4,
+        "durability": 620,
+        "color": "#B38BFF"
+      }
+    },
+    {
+      "group": "armor",
+      "entry": {
+        "id": "aurora_crown",
+        "name": "极光冠冕",
+        "en": "Aurora Crown",
+        "slot": "helmet",
+        "material": "diamond",
+        "defense": 3,
+        "toughness": 2,
+        "resistance": 0.05,
+        "durability": 380,
+        "color": "#9C87FF"
+      }
+    },
+    {
+      "group": "mobs",
+      "entry": {
+        "id": "aurora_cow",
+        "name": "极光牧牛",
+        "en": "Aurora Cow",
+        "species": "cow",
+        "health": 18,
+        "speed": 0.22,
+        "damage": 0,
+        "defense": 0,
+        "color": "#AB93FF",
+        "drop": "minecraft:leather"
+      }
+    }
+  ]
+}

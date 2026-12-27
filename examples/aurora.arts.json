@@ -1,0 +1,238 @@
+{
+  "capacity": 100,
+  "start": 45,
+  "gain": 12,
+  "regen": 2,
+  "cost": 12,
+  "fx": {
+    "shape": "arc",
+    "particle": "soul",
+    "count": 32
+  },
+  "air": {
+    "window": 22,
+    "steps": [
+      {
+        "name": "掠风",
+        "length": 8,
+        "multiplier": 1.1,
+        "keys": [
+          [
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            3,
+            -130,
+            25,
+            45
+          ],
+          [
+            6,
+            -40,
+            -25,
+            -25
+          ],
+          [
+            8,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      {
+        "name": "回旋",
+        "length": 9,
+        "multiplier": 1.25,
+        "keys": [
+          [
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            3,
+            -80,
+            -65,
+            -72
+          ],
+          [
+            6,
+            -80,
+            70,
+            75
+          ],
+          [
+            9,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      {
+        "name": "坠星",
+        "length": 11,
+        "multiplier": 1.8,
+        "keys": [
+          [
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            3,
+            -155,
+            0,
+            0
+          ],
+          [
+            7,
+            32,
+            0,
+            0
+          ],
+          [
+            11,
+            0,
+            0,
+            0
+          ]
+        ]
+      }
+    ]
+  },
+  "branches": [
+    {
+      "name": "落星斩",
+      "trigger": "aerial",
+      "value": 2,
+      "cost": 22,
+      "skill": {
+        "type": "slam",
+        "power": 14,
+        "radius": 4,
+        "cooldown": 36,
+        "cost": 2
+      },
+      "fx": {
+        "shape": "ring",
+        "particle": "spark",
+        "count": 40
+      }
+    },
+    {
+      "name": "逐风挑击",
+      "trigger": "sneak",
+      "value": 0,
+      "cost": 15,
+      "skill": {
+        "type": "launch",
+        "power": 5,
+        "radius": 3,
+        "cooldown": 10,
+        "cost": 2
+      },
+      "fx": {
+        "shape": "helix",
+        "particle": "flame",
+        "count": 36
+      }
+    },
+    {
+      "name": "霜环",
+      "trigger": "after",
+      "value": 1,
+      "cost": 18,
+      "skill": {
+        "type": "pulse",
+        "power": 11,
+        "radius": 4,
+        "cooldown": 30,
+        "cost": 2
+      },
+      "fx": {
+        "shape": "ring",
+        "particle": "snow",
+        "count": 32
+      }
+    },
+    {
+      "name": "极光爆发",
+      "trigger": "charged",
+      "value": 85,
+      "cost": 60,
+      "skill": {
+        "type": "pulse",
+        "power": 24,
+        "radius": 6,
+        "cooldown": 80,
+        "cost": 2
+      },
+      "fx": {
+        "shape": "helix",
+        "particle": "rod",
+        "count": 48
+      }
+    }
+  ],
+  "persist": true,
+  "dodge": {
+    "name": "流风步",
+    "cost": 10,
+    "cooldown": 24,
+    "speed": 1.05,
+    "frames": 7,
+    "perfect": 3,
+    "refund": 16,
+    "fx": {
+      "shape": "ring",
+      "particle": "snow",
+      "count": 20
+    }
+  },
+  "charge": {
+    "name": "弦月斩",
+    "cost": 20,
+    "min": 6,
+    "full": 30,
+    "boost": 2.8,
+    "skill": {
+      "type": "sweep",
+      "power": 9,
+      "cooldown": 24,
+      "cost": 2,
+      "radius": 5,
+      "angle": 125
+    },
+    "fx": {
+      "shape": "arc",
+      "particle": "spark",
+      "count": 40
+    }
+  },
+  "ultimate": {
+    "name": "日冕风暴",
+    "cost": 80,
+    "recovery": 300,
+    "buff": "strength",
+    "duration": 100,
+    "skill": {
+      "type": "pulse",
+      "power": 32,
+      "cooldown": 36,
+      "cost": 5,
+      "radius": 7
+    },
+    "fx": {
+      "shape": "helix",
+      "particle": "flame",
+      "count": 48
+    }
+  }
+}

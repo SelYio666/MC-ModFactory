@@ -1,0 +1,125 @@
+"""Build in a disposable directory. Publish only verified archives."""
+import os
+import re
+import uuid
+from .toolchain import environment
+import subprocess
+import tempfile
+import zipfile
+from pathlib import Path
+
+from .neoforge import pretty, render, sha, write_source
+from .schema import identifier, read, require
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def check_jar(path, mid, files):
+    prefix = 'src/main/resources/'
+    with zipfile.ZipFile(path) as jar:
+        names = jar.namelist()
+        require(len(names) == len(set(names)) and jar.testzip() is None, 'JAR 内容重复或损坏')
+        require(f'factory/mod_{mid}/FactoryMod.class' in names and not any('FactorySmoke' in n for n in names),
+                '入口类缺失或包含测试类')
+        for k,content in files.items():
+            if k.startswith(prefix):
+                dest = k[len(prefix):]
+                require(dest in names and jar.read(dest) == content, f'JAR 资源缺失或不一致 {dest}')
+
+
+def allocate(base):
+    base.mkdir(exist_ok=True,parents=True)
+    n = max((int(d.name[1:]) for d in base.iterdir() if re.fullmatch(r'r[0-9]+',d.name)),default=0)
+    while True:
+        n += 1
+        out = base / f'r{n:03d}'
+        try:
+            out.mkdir()
+            return out
+        except FileExistsError:
+            continue
+
+
+def compile_java(root, out, files, p, smoke, online):
+    gradle,env = environment(root,online=online)
+    mid = p['id']
+    name = f'{mid}-{p["version"]}.jar'
+    args = [gradle,'--max-workers=2','--no-configuration-cache','--console=plain']
+    if not online:
+        args.append('--offline')
+    args.append('build')
+    if smoke:
+        args.extend(['-PfactoryTest','runGameTestServer'])
+    scratch = root / '.work'
+    scratch.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='job-',dir=scratch) as tmp:
+        wd = Path(tmp)
+        write_source(wd, files)
+        (wd/'run').mkdir()
+        (wd/'run/server.properties').write_text('server-ip=127.0.0.1\n',encoding='ascii')
+        log = out/'gradle.log'
+        print('Gradle 编译' + ('及无界面 GameTest' if smoke else '') + '，日志见 ' + str(log),flush=True)
+        with log.open('wb') as stream:
+            proc = subprocess.run(args,cwd=wd,env=env,stdout=stream,stderr=subprocess.STDOUT,timeout=4500 if online else 900)
+        text = log.read_text('utf8',errors='replace')
+        require(proc.returncode == 0, f'Gradle 失败，详见 {log}\n'+text[-1200:])
+        if smoke:
+            require(f'FACTORY_GAME_PASS {mid}' in text and 'All 1 required tests passed' in text
+                    and '/ERROR]' not in text, f'游戏测试未完整通过，请查看 {log}')
+            catalog = (wd/'run'/'factory-items.txt').read_text('utf8').splitlines()
+            require('stone' in catalog and 'sugar' in catalog and len(catalog)>1000, '未得到完整的物品索引')
+            cache = root/'.local'
+            cache.mkdir(exist_ok=True)
+            tmpfile = cache/(uuid.uuid4().hex+'.tmp')
+            tmpfile.write_text('\n'.join(sorted(set(catalog)))+'\n',encoding='ascii')
+            tmpfile.replace(cache/'items-1.21.1.txt')
+        jar = wd/'build'/'libs'/name
+        check_jar(jar,mid,files)
+        binary = jar.read_bytes()
+    (out/name).write_bytes(binary)
+    return {'jar':name,'sha256':sha(binary),'game_test':'passed' if smoke else 'skipped'}
+
+
+def produce(root, mid, mode='build', online=False, on_start=None):
+    identifier(mid,True)
+    require(mode in ('generate','build','test'), '无效操作')
+    p,files,plan = render(root/'projects'/mid)
+    out = allocate(root/'builds'/mid)
+    if on_start:
+        on_start(out)
+    print('输出目录',out,flush=True)
+    report = dict(factory='2.3.0-beta.1',id=mid,version=p['version'],minecraft='1.21.1',neoforge='21.1.268',
+                  mode=mode,plan=plan['fingerprint'],counts={k:len(p.get(k,[])) for k in ('items','blocks','weapons','armor','mobs','characters','recipes')})
+    try:
+        write_source(out/'source',files)
+        (out/'plan.json').write_bytes(pretty(plan))
+        if mode != 'generate':
+            report.update(compile_java(root,out,files,p,mode=='test',online))
+        report['state'] = 'success'
+    except Exception as e:
+        report.update(state='failed',error=str(e))
+        raise
+    finally:
+        (out/'report.json').write_bytes(pretty(report))
+    return out
+
+
+def verify(out):
+    report = read(out/'report.json')
+    require(report['state'] == 'success', '该构建未成功')
+    plan = read(out/'plan.json')
+    mid = identifier(report['id'],True)
+    from .plan import parse_tickets, plan_fingerprint
+    tasks = parse_tickets(plan['tasks'])
+    require(report['plan'] == plan['fingerprint'] == plan_fingerprint(tasks)
+            and plan['order'] == [t.id for t in tasks], '工单计划发生变化')
+    src = out/'source'
+    files = {f.relative_to(src).as_posix():f.read_bytes() for f in src.rglob('*') if f.is_file()}
+    require({k:sha(v) for k,v in files.items()} == plan['files'], '工程文件已变化')
+    if report['mode'] != 'generate':
+        name = report['jar']
+        require(re.fullmatch(re.escape(mid)+r'-\d+\.\d+\.\d+\.jar', name), 'JAR 名称不符')
+        jar = out/name
+        require(sha(jar.read_bytes()) == report['sha256'], 'JAR 校验失败')
+        check_jar(jar,mid,files)
+    return report

@@ -1,0 +1,37 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.150'
+}
+group = 'factory.mod_@ID@'
+version = '@VERSION@'
+base.archivesName = '@ID@'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+neoForge {
+    version = '21.1.268'
+    mods {
+        "@ID@" { sourceSet(sourceSets.main) }
+    }
+    runs {
+        client { client() }
+        gameTestServer {
+            type = 'gameTestServer'
+            jvmArgument '-Xmx512m'
+            jvmArgument '-XX:+UseSerialGC'
+            jvmArgument '-XX:TieredStopAtLevel=1'
+            jvmArgument '-XX:ReservedCodeCacheSize=64m'
+        }
+    }
+}
+if (project.hasProperty('factoryTest')) {
+    sourceSets.main.java.srcDir 'smoke/java'
+    tasks.named('jar') { exclude '**/FactorySmoke*.class' }
+}
+
+// Linux epoll natives are unnecessary for a local Windows run.
+if (System.getProperty('os.name').startsWith('Windows')) {
+    configurations.matching { it.name.startsWith('gameTestServer') || it.name.startsWith('client') }.configureEach {
+        exclude group: 'io.netty', module: 'netty-transport-native-epoll'
+    }
+}

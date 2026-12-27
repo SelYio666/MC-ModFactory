@@ -1,0 +1,55 @@
+#heroWork{min-width:0}
+.heroCols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(345px,1fr);gap:18px;align-items:start}
+.heroCols>div{min-width:0}
+#heroWork .cardtitle{gap:9px}
+#heroWork .cardtitle h2{margin-right:auto}
+#heroWork button{min-height:31px;padding:0 11px;font-size:12px}
+#heroWork .active{border-color:#46876c;background:#193a32;color:#81e9bf}
+#heroWork label{display:grid;gap:6px;min-width:0;font-size:12px;color:#b8c3cd}
+#heroWork label input,#heroWork select{min-width:0;height:34px;font-size:13px}
+#heroWork #clip20{width:92px}
+#heroWork #raw{min-height:58vh}
+#heroWork .cardtitle h2{white-space:nowrap}
+.hfields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;padding:0 16px 16px}
+.hpad{padding:0 16px 13px;flex-wrap:wrap}
+.hpad a{font-size:12px;color:var(--green);cursor:pointer}
+.hcolor{display:flex;align-items:center;gap:8px;background:var(--input);padding:0 8px;border:1px solid var(--border);border-radius:7px}
+#heroWork .hcolor input{width:28px;height:29px;padding:0;border:0;background:none;cursor:pointer}
+.hcolor code{font-size:12px}
+.heroStage{position:relative;isolation:isolate}
+#heroWork #viewport{height:clamp(320px,calc(100vh - 534px),630px);background:radial-gradient(ellipse closest-side at 50% 45%,#2e4647,#151e26 150%)}
+#hudDemo{position:absolute;pointer-events:none;font:600 12px/1.65 var(--mono);padding:8px 10px;border-left:3px solid currentColor;border-radius:2px}
+#hudDemo b{font:bold 14px "Microsoft YaHei UI",sans-serif}
+#hudDemo div:not(.meter20){color:#e3e7ee}
+#hudDemo .meter20{height:4px;background:#33434f;margin:0 0 5px}
+#hudDemo .meter20 div{height:100%}
+.roster{padding:0 16px 14px;display:flex;gap:8px;flex-wrap:wrap}
+.roster span{font:12px var(--mono);opacity:.8}
+#heroWork .hudrows{display:grid;padding:0 16px 15px;gap:10px}
+#heroWork .hudrows label{display:flex;align-items:center;justify-content:space-between;background:#1e2328;border:1px solid #2d3339;padding:8px 12px;border-radius:7px;cursor:pointer}
+#heroWork .hudrows input{width:16px;height:16px;accent-color:var(--green);cursor:pointer}
+#timeBar20{padding:16px}
+#timeBar20 input{accent-color:var(--green);width:100%;height:22px;padding:0}
+#marks20{height:18px;position:relative;margin:13px 8px 0}
+#heroWork #marks20 button{position:absolute;top:6px;width:10px;height:10px;min-width:0;min-height:0;border:none;background:#fac46b;padding:0;transform:translateX(-50%) rotate(45deg);border-radius:2px}
+.parts20{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 16px 16px}
+#heroWork .parts20 button{justify-content:space-between;height:39px}
+#heroWork #posePanel .cardtitle label{display:flex;align-items:center}
+#length20{width:72px}
+#talentMap{min-height:415px;max-height:680px;display:flex;align-items:safe center;overflow:auto;margin-bottom:15px;background-color:#141d23;background-image:radial-gradient(#42515b88 1px,transparent 1px);background-size:18px 18px;border-block:1px solid var(--border)}
+.treeCanvas{position:relative;margin:auto;flex-shrink:0}
+#talentMap svg{position:absolute;inset:0;width:100%;height:100%;stroke:#558b83;stroke-width:2;fill:none}
+#heroWork #talentMap button{position:absolute;transform:translate(-50%,-50%);width:150px;display:grid;gap:5px;min-height:65px;padding:9px;font-size:13px;box-shadow:0 5px 14px #0004}
+#talentMap small{font-size:11px}
+@media(max-width:1040px){.heroCols{grid-template-columns:minmax(0,1fr)}#heroWork #viewport{height:385px}}
+@media(max-width:540px){#heroWork .cardtitle{flex-wrap:wrap;height:auto;padding:12px}#heroWork #viewport{height:350px}.hcolor{padding:0 4px}.hfields{gap:9px}}
+#heroWork .parts20{max-height:211px;overflow:auto}
+#heroWork .parts20 button{min-width:0;overflow:hidden;font:12px var(--mono)}
+#heroWork .parts20 small{white-space:nowrap}
+#heroWork .switch21{display:flex;align-items:center;gap:6px}
+#heroWork .switch21 input{width:16px;height:16px;accent-color:var(--green)}
+#delay21{color:var(--green);padding:7px 0;font:14px var(--mono)}
+#heroWork #channel21{width:96px}
+#heroWork #avatarFile{display:none}
+#hero .modeltabs{flex-wrap:wrap}
+#hero .tabs{flex-wrap:wrap}

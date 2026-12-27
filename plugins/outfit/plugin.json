@@ -1,0 +1,69 @@
+{
+  "api": 1,
+  "id": "outfit",
+  "name": "护甲工坊",
+  "version": "1.0.0",
+  "description": "头盔、胸甲、护腿和战靴",
+  "presets": [
+    {
+      "group": "armor",
+      "entry": {
+        "id": "prism_helmet",
+        "name": "棱光头盔",
+        "en": "Prism Helmet",
+        "slot": "helmet",
+        "material": "diamond",
+        "defense": 3,
+        "toughness": 2,
+        "resistance": 0.05,
+        "durability": 380,
+        "color": "#56DDB2"
+      }
+    },
+    {
+      "group": "armor",
+      "entry": {
+        "id": "prism_chestplate",
+        "name": "棱光胸甲",
+        "en": "Prism Chestplate",
+        "slot": "chestplate",
+        "material": "diamond",
+        "defense": 8,
+        "toughness": 2,
+        "resistance": 0.05,
+        "durability": 540,
+        "color": "#56DDB2"
+      }
+    },
+    {
+      "group": "armor",
+      "entry": {
+        "id": "prism_leggings",
+        "name": "棱光护腿",
+        "en": "Prism Leggings",
+        "slot": "leggings",
+        "material": "diamond",
+        "defense": 6,
+        "toughness": 2,
+        "resistance": 0.05,
+        "durability": 500,
+        "color": "#56DDB2"
+      }
+    },
+    {
+      "group": "armor",
+      "entry": {
+        "id": "prism_boots",
+        "name": "棱光战靴",
+        "en": "Prism Boots",
+        "slot": "boots",
+        "material": "diamond",
+        "defense": 3,
+        "toughness": 2,
+        "resistance": 0.05,
+        "durability": 440,
+        "color": "#56DDB2"
+      }
+    }
+  ]
+}

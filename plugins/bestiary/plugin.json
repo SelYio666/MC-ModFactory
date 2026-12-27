@@ -1,0 +1,54 @@
+{
+  "api": 1,
+  "id": "bestiary",
+  "name": "生物图鉴",
+  "version": "1.0.0",
+  "description": "人形近战、爬行猎手与温和动物",
+  "presets": [
+    {
+      "group": "mobs",
+      "entry": {
+        "id": "slate_guard",
+        "name": "岩庭守卫",
+        "en": "Slate Guard",
+        "species": "zombie",
+        "health": 38,
+        "speed": 0.21,
+        "damage": 6,
+        "defense": 8,
+        "color": "#72BFB1",
+        "drop": "minecraft:iron_nugget"
+      }
+    },
+    {
+      "group": "mobs",
+      "entry": {
+        "id": "dusk_weaver",
+        "name": "幽暮织蛛",
+        "en": "Dusk Weaver",
+        "species": "spider",
+        "health": 22,
+        "speed": 0.37,
+        "damage": 4,
+        "defense": 2,
+        "color": "#AE7AED",
+        "drop": "minecraft:string"
+      }
+    },
+    {
+      "group": "mobs",
+      "entry": {
+        "id": "citrus_cow",
+        "name": "蜜橙牧牛",
+        "en": "Citrus Cow",
+        "species": "cow",
+        "health": 18,
+        "speed": 0.22,
+        "damage": 0,
+        "defense": 0,
+        "color": "#E3A046",
+        "drop": "minecraft:leather"
+      }
+    }
+  ]
+}

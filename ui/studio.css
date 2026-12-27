@@ -1,0 +1,45 @@
+.studio{max-width:1440px;margin:auto}.modeltabs{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:17px;border-bottom:1px solid var(--border)}
+.modeltabs .tabs{border:0}.model-actions{margin-top:-5px;gap:7px}
+.rig-layout{display:grid;grid-template-columns:minmax(0,1fr) 322px;gap:19px}
+.rig-layout .card{border-radius:11px}.rig-left{min-width:0}
+.rig-layout .row,.rig-layout .line{gap:8px}
+.rig-layout button,.model-actions button{min-height:30px;font-size:12px;padding:0 10px}
+.rig-layout button.plain{padding:0 3px}
+.rig-layout .enabled{background:#19392f;color:#87e7bd;border-color:#316049}
+.rig-layout input,.rig-layout select{height:33px;font-size:13px;min-width:0}
+#viewport{display:block;width:100%;height:clamp(310px,calc(100vh - 518px),660px);cursor:grab;touch-action:none;background:radial-gradient(ellipse at center,#2a373b,#141a1e 84%);border-block:1px solid var(--border)}
+#viewport:active{cursor:grabbing}
+.viewhelp{padding:10px 15px}.viewhelp code{font-size:12px}
+.rig-section{padding:14px 16px;display:grid;gap:10px}.rig-section+.rig-section{border-top:1px solid var(--border)}
+.rig-section h2{font-size:14px}.rig-section h2 svg{color:var(--green)}
+.vec>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:5px}
+.vec label{display:flex;align-items:center;gap:4px;font:12px var(--mono);color:#fc968a}
+.vec label:nth-child(2){color:var(--green)}.vec label:nth-child(3){color:#81a6fc}
+.vec input{padding:4px 3px 4px 8px;font:13px var(--mono);color:var(--fg)}
+#boxColor{width:27px;height:27px;padding:0;border:0;cursor:pointer}
+#boxHex{font-size:12px}.rig-layout .paintpick{padding:0;min-height:15px;height:15px;width:15px;border-radius:50%;border:0}
+#timeline{padding:15px 18px;margin-top:14px}
+#motion{width:90px}#duration{width:65px;padding:4px 6px}#timeText{color:#91d9c4;font-size:13px}
+.track{position:relative;padding:13px 0 18px;margin:2px 2px 3px}
+#tick{height:18px;accent-color:var(--green);cursor:ew-resize;margin:0;padding:0}
+.markers{position:relative;height:10px;margin:0 8px;background:repeating-linear-gradient(90deg,#54616b 0 1px,transparent 1px 5%)}
+.markers button{position:absolute;top:3px;padding:0;min-height:11px;height:11px;width:11px;transform:translateX(-50%) rotate(45deg);border:1px solid #ffd38e;border-radius:2px;background:#eab25e}
+.emptyRig{display:grid;justify-items:center;gap:15px;padding:100px 28px}
+#skillMap{border-top:1px solid var(--border);padding:5px 15px 13px}
+#skillMap svg{width:100%;height:156px}
+@media(max-width:1130px){.rig-layout{grid-template-columns:minmax(0,1fr) 286px;gap:12px}.rig-section{padding:12px}.modeltabs{padding-bottom:6px}.rig-layout .row{gap:5px}.rig-layout .paintpick{width:13px;height:13px;min-height:13px}}
+@media(max-width:990px){.rig-layout{grid-template-columns:minmax(0,1fr)}.model-actions,.rig-layout .row,.cardtitle,.tabs{flex-wrap:wrap}.surface .cardtitle{height:auto;padding:10px}.tabs{gap:12px}.modeltabs .tabs{width:100%}#timeline{padding:12px}}
+
+.fight #steps{display:grid;gap:6px;max-height:218px;overflow:auto}
+#steps button{width:100%;padding:8px 10px;min-height:41px;gap:10px;color:#bcc6ce}
+#steps button.active{border-color:#4b947b;background:#1f3932;color:var(--green)}
+#steps button span{font:13px var(--mono);opacity:.7}#steps code{min-width:43px;text-align:right;color:inherit}
+#steps button b{max-width:117px;font-size:13px}
+#comboPanel .rig-section{gap:13px;padding:16px 17px}
+#comboPanel small{line-height:1.65}#comboPanel label,.animSelect label{color:#bfcad0;font-size:12px;display:grid;gap:7px}
+#window{width:84px}#phase{color:#83dbb8}.fight #viewport{background:radial-gradient(ellipse at center,#2b3e45,#151d22 81%)}
+#trackName{font-size:13px}#comboPanel input{font-family:var(--mono)}
+.animSelect{display:grid;gap:12px;margin:12px 0}.animSelect label{grid-template-columns:60px 1fr;align-items:center}
+.importInfo{padding:12px;background:#19382f;border-radius:7px;margin:12px 0;color:#7cdfb9}
+#importNotes p{color:#f5c17d}.studio .model-actions{flex-wrap:wrap}
+@media(max-width:1300px){.modeltabs{padding-bottom:9px}.model-actions{margin-top:0}}

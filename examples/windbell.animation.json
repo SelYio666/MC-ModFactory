@@ -1,0 +1,135 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.factory.idle": {
+      "animation_length": 2.0,
+      "loop": true,
+      "bones": {
+        "hull": {
+          "position": {
+            "0.0": {
+              "vector": [
+                -0.0,
+                0.0,
+                0.0
+              ],
+              "easing": "linear"
+            },
+            "1.0": {
+              "vector": [
+                -0.0,
+                2.0,
+                0.0
+              ],
+              "easing": "linear"
+            },
+            "2.0": {
+              "vector": [
+                -0.0,
+                0.0,
+                0.0
+              ],
+              "easing": "linear"
+            }
+          }
+        }
+      }
+    },
+    "animation.factory.walk": {
+      "animation_length": 1.0,
+      "loop": true,
+      "bones": {
+        "wing_l": {
+          "rotation": {
+            "0.0": {
+              "vector": [
+                -0.0,
+                -0.0,
+                -20.0
+              ],
+              "easing": "linear"
+            },
+            "0.5": {
+              "vector": [
+                -0.0,
+                -0.0,
+                25.0
+              ],
+              "easing": "linear"
+            },
+            "1.0": {
+              "vector": [
+                -0.0,
+                -0.0,
+                -20.0
+              ],
+              "easing": "linear"
+            }
+          }
+        },
+        "wing_r": {
+          "rotation": {
+            "0.0": {
+              "vector": [
+                -0.0,
+                -0.0,
+                20.0
+              ],
+              "easing": "linear"
+            },
+            "0.5": {
+              "vector": [
+                -0.0,
+                -0.0,
+                -25.0
+              ],
+              "easing": "linear"
+            },
+            "1.0": {
+              "vector": [
+                -0.0,
+                -0.0,
+                20.0
+              ],
+              "easing": "linear"
+            }
+          }
+        }
+      }
+    },
+    "animation.factory.attack": {
+      "animation_length": 0.6,
+      "loop": false,
+      "bones": {
+        "hull": {
+          "scale": {
+            "0.0": {
+              "vector": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "easing": "linear"
+            },
+            "0.3": {
+              "vector": [
+                1.15,
+                1.15,
+                1.15
+              ],
+              "easing": "linear"
+            },
+            "0.6": {
+              "vector": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "easing": "linear"
+            }
+          }
+        }
+      }
+    }
+  }
+}

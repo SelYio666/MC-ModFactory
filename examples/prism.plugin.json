@@ -1,0 +1,1446 @@
+{
+  "api": 1,
+  "id": "prism",
+  "name": "棱光战技",
+  "description": "逐面贴图、空中三连与四条右键分支",
+  "version": "1.0.0",
+  "presets": [
+    {
+      "group": "weapons",
+      "entry": {
+        "id": "aether_sword",
+        "name": "流光剑",
+        "en": "Aether Sword",
+        "shape": "sword",
+        "material": "iron",
+        "damage": 7,
+        "speed": 1.8,
+        "reach": 3,
+        "durability": 480,
+        "color": "#56DDB2",
+        "model": {
+          "boxes": [
+            {
+              "at": [
+                -0.5,
+                -5,
+                -0.5
+              ],
+              "size": [
+                1.0,
+                5,
+                1.0
+              ],
+              "color": "#31415C",
+              "faces": {
+                "north": [
+                  0.0,
+                  0.0,
+                  4.0,
+                  8.0,
+                  0
+                ],
+                "south": [
+                  4.0,
+                  0.0,
+                  0.0,
+                  8.0,
+                  0
+                ],
+                "west": [
+                  4.0,
+                  8.0,
+                  8.0,
+                  16.0,
+                  90
+                ],
+                "east": [
+                  4.0,
+                  8.0,
+                  8.0,
+                  16.0,
+                  270
+                ],
+                "up": [
+                  4.0,
+                  8.0,
+                  8.0,
+                  16.0,
+                  180
+                ],
+                "down": [
+                  4.0,
+                  8.0,
+                  8.0,
+                  16.0,
+                  0
+                ]
+              }
+            },
+            {
+              "at": [
+                -1,
+                -1,
+                -1
+              ],
+              "size": [
+                2,
+                1,
+                2
+              ],
+              "color": "#EFB65E",
+              "faces": {
+                "north": [
+                  4.0,
+                  0.0,
+                  8.0,
+                  8.0,
+                  0
+                ],
+                "south": [
+                  8.0,
+                  0.0,
+                  4.0,
+                  8.0,
+                  0
+                ],
+                "west": [
+                  8.0,
+                  8.0,
+                  12.0,
+                  16.0,
+                  90
+                ],
+                "east": [
+                  8.0,
+                  8.0,
+                  12.0,
+                  16.0,
+                  270
+                ],
+                "up": [
+                  8.0,
+                  8.0,
+                  12.0,
+                  16.0,
+                  180
+                ],
+                "down": [
+                  8.0,
+                  8.0,
+                  12.0,
+                  16.0,
+                  0
+                ]
+              }
+            },
+            {
+              "at": [
+                -3,
+                -5,
+                -1
+              ],
+              "size": [
+                6,
+                1,
+                2
+              ],
+              "color": "#EFB65E",
+              "faces": {
+                "north": [
+                  8.0,
+                  0.0,
+                  12.0,
+                  8.0,
+                  0
+                ],
+                "south": [
+                  12.0,
+                  0.0,
+                  8.0,
+                  8.0,
+                  0
+                ],
+                "west": [
+                  12.0,
+                  8.0,
+                  16.0,
+                  16.0,
+                  90
+                ],
+                "east": [
+                  12.0,
+                  8.0,
+                  16.0,
+                  16.0,
+                  270
+                ],
+                "up": [
+                  12.0,
+                  8.0,
+                  16.0,
+                  16.0,
+                  180
+                ],
+                "down": [
+                  12.0,
+                  8.0,
+                  16.0,
+                  16.0,
+                  0
+                ]
+              }
+            },
+            {
+              "at": [
+                -1.5,
+                -6,
+                -1
+              ],
+              "size": [
+                3.0,
+                2,
+                2
+              ],
+              "color": "#6488B8",
+              "faces": {
+                "north": [
+                  12.0,
+                  0.0,
+                  16.0,
+                  8.0,
+                  0
+                ],
+                "south": [
+                  16.0,
+                  0.0,
+                  12.0,
+                  8.0,
+                  0
+                ],
+                "west": [
+                  0.0,
+                  8.0,
+                  4.0,
+                  16.0,
+                  90
+                ],
+                "east": [
+                  0.0,
+                  8.0,
+                  4.0,
+                  16.0,
+                  270
+                ],
+                "up": [
+                  0.0,
+                  8.0,
+                  4.0,
+                  16.0,
+                  180
+                ],
+                "down": [
+                  0.0,
+                  8.0,
+                  4.0,
+                  16.0,
+                  0
+                ]
+              }
+            },
+            {
+              "at": [
+                -0.5,
+                -5.5,
+                -1.15
+              ],
+              "size": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "color": "#59D8B0",
+              "faces": {
+                "north": [
+                  0.0,
+                  0.0,
+                  4.0,
+                  8.0,
+                  0
+                ],
+                "south": [
+                  4.0,
+                  0.0,
+                  0.0,
+                  8.0,
+                  0
+                ],
+                "west": [
+                  4.0,
+                  8.0,
+                  8.0,
+                  16.0,
+                  90
+                ],
+                "east": [
+                  4.0,
+                  8.0,
+                  8.0,
+                  16.0,
+                  270
+                ],
+                "up": [
+                  4.0,
+                  8.0,
+                  8.0,
+                  16.0,
+                  180
+                ],
+                "down": [
+                  4.0,
+                  8.0,
+                  8.0,
+                  16.0,
+                  0
+                ]
+              }
+            },
+            {
+              "at": [
+                -1.5,
+                -13,
+                -0.5
+              ],
+              "size": [
+                3.0,
+                7,
+                1.0
+              ],
+              "color": "#47A8CF",
+              "faces": {
+                "north": [
+                  4.0,
+                  0.0,
+                  8.0,
+                  8.0,
+                  0
+                ],
+                "south": [
+                  8.0,
+                  0.0,
+                  4.0,
+                  8.0,
+                  0
+                ],
+                "west": [
+                  8.0,
+                  8.0,
+                  12.0,
+                  16.0,
+                  90
+                ],
+                "east": [
+                  8.0,
+                  8.0,
+                  12.0,
+                  16.0,
+                  270
+                ],
+                "up": [
+                  8.0,
+                  8.0,
+                  12.0,
+                  16.0,
+                  180
+                ],
+                "down": [
+                  8.0,
+                  8.0,
+                  12.0,
+                  16.0,
+                  0
+                ]
+              }
+            },
+            {
+              "at": [
+                -1,
+                -15,
+                -0.5
+              ],
+              "size": [
+                2,
+                2,
+                1.0
+              ],
+              "color": "#47A8CF",
+              "faces": {
+                "north": [
+                  8.0,
+                  0.0,
+                  12.0,
+                  8.0,
+                  0
+                ],
+                "south": [
+                  12.0,
+                  0.0,
+                  8.0,
+                  8.0,
+                  0
+                ],
+                "west": [
+                  12.0,
+                  8.0,
+                  16.0,
+                  16.0,
+                  90
+                ],
+                "east": [
+                  12.0,
+                  8.0,
+                  16.0,
+                  16.0,
+                  270
+                ],
+                "up": [
+                  12.0,
+                  8.0,
+                  16.0,
+                  16.0,
+                  180
+                ],
+                "down": [
+                  12.0,
+                  8.0,
+                  16.0,
+                  16.0,
+                  0
+                ]
+              }
+            },
+            {
+              "at": [
+                -0.5,
+                -16,
+                -0.6
+              ],
+              "size": [
+                1.0,
+                10,
+                1.0
+              ],
+              "color": "#59D8B0",
+              "faces": {
+                "north": [
+                  12.0,
+                  0.0,
+                  16.0,
+                  8.0,
+                  0
+                ],
+                "south": [
+                  16.0,
+                  0.0,
+                  12.0,
+                  8.0,
+                  0
+                ],
+                "west": [
+                  0.0,
+                  8.0,
+                  4.0,
+                  16.0,
+                  90
+                ],
+                "east": [
+                  0.0,
+                  8.0,
+                  4.0,
+                  16.0,
+                  270
+                ],
+                "up": [
+                  0.0,
+                  8.0,
+                  4.0,
+                  16.0,
+                  180
+                ],
+                "down": [
+                  0.0,
+                  8.0,
+                  4.0,
+                  16.0,
+                  0
+                ]
+              }
+            }
+          ],
+          "sheet": "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAYAAACinX6EAAACyElEQVR42u2YPW4UURCEfQBSLAISROATWPLGBCBvQOIb+AKOnJiAnJQrgEiQ05UjzuALOEFybm1EgK23UqGipur9zIaeoDQ/b5L+pl/3qz54tTp73EenR+/20ss3J3vpxfv1XjooQfzY3s0SADw+fJ8lALj9/XeWAODrn/tZ+g/A6ubXROX92/OrnXStvGMA258fJirvrz8e76Rr5R0DuPyymai8X60vdtK18o4BvN58m6i8P/z0eSddK++qABA8rqMAEDyuowAQPK6jABA8rkMA+M8DwggA/vOAMAKA/zwgjADgPw8I3QBwj8DxrBASANwjcDwrhAQA9wgczwohAcA9AsezQrAAOHgGgC2g6wqAg2cA2AK6rgA4eAaALaDrCoCDZwDYAro+6QIcnAJgCA6ABqcAGIIDoMEpAIbgAGhwCoAhWABp72sG8LrLgATArbsMSADcusuABMCtxxqgAFz612qAAnDpX6sBCsClf60GKACX/haAVv209xMArfpp7ycAWvXT3k8AtOqnvd8EwBA4O3oBMATOjl4ADIGzoxcAQ+DsqALgwLQlavCuDXJg2hI1eNcGOTBtiRq8a4McmLZEDd62QQdA+/4oAO37owC0748C0L7fDaBXCUCvEoBeJQC9+gfg2dthCBa3Jv2Gg4HFrUm/4WBgcWvSbzgYWNya9JtlHuC8gCt6ziwlL+CKnjNLyQu4oufMUvICrug5s7QAKADmpj80N/2huekPzU1/qGqH3ZkgucF05K2NyVp22J0JkhtMR97amKzpBltzwpYbbM0JW26wNSdsucHWnHABUAOQjsO9ANJxuBdAOg73AkjH4QVAAlAbgadZgXqBNAJPswL1AmkEnmYF6gXSCDzNCpY2yG0wzf/ToCRlQMsKtzKgZYVbGdCywvEkuACQApeUiqAWuKRUBLXAJaUiqAUuyRbB52yHnwAbYig5EjbUHAAAAABJRU5ErkJggg=="
+        },
+        "skill": {
+          "type": "sweep",
+          "power": 9,
+          "radius": 4,
+          "angle": 100,
+          "cooldown": 60,
+          "cost": 2
+        },
+        "combo": {
+          "window": 30,
+          "steps": [
+            {
+              "name": "横斩",
+              "length": 10,
+              "multiplier": 1,
+              "keys": [
+                [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  3,
+                  -72,
+                  -42,
+                  -50
+                ],
+                [
+                  6,
+                  -38,
+                  52,
+                  36
+                ],
+                [
+                  10,
+                  0,
+                  0,
+                  0
+                ]
+              ]
+            },
+            {
+              "name": "回锋",
+              "length": 11,
+              "multiplier": 1.25,
+              "keys": [
+                [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  3,
+                  -44,
+                  50,
+                  36
+                ],
+                [
+                  7,
+                  -82,
+                  -45,
+                  -42
+                ],
+                [
+                  11,
+                  0,
+                  0,
+                  0
+                ]
+              ]
+            },
+            {
+              "name": "破阵",
+              "length": 15,
+              "multiplier": 1.65,
+              "keys": [
+                [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  5,
+                  -126,
+                  0,
+                  -14
+                ],
+                [
+                  8,
+                  -45,
+                  0,
+                  8
+                ],
+                [
+                  11,
+                  -18,
+                  0,
+                  12
+                ],
+                [
+                  15,
+                  0,
+                  0,
+                  0
+                ]
+              ]
+            }
+          ]
+        },
+        "arts": {
+          "capacity": 100,
+          "start": 45,
+          "gain": 12,
+          "regen": 2,
+          "cost": 12,
+          "fx": {
+            "shape": "arc",
+            "particle": "soul",
+            "count": 32
+          },
+          "air": {
+            "window": 22,
+            "steps": [
+              {
+                "name": "掠风",
+                "length": 8,
+                "multiplier": 1.1,
+                "keys": [
+                  [
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  [
+                    3,
+                    -130,
+                    25,
+                    45
+                  ],
+                  [
+                    6,
+                    -40,
+                    -25,
+                    -25
+                  ],
+                  [
+                    8,
+                    0,
+                    0,
+                    0
+                  ]
+                ]
+              },
+              {
+                "name": "回旋",
+                "length": 9,
+                "multiplier": 1.25,
+                "keys": [
+                  [
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  [
+                    3,
+                    -80,
+                    -65,
+                    -72
+                  ],
+                  [
+                    6,
+                    -80,
+                    70,
+                    75
+                  ],
+                  [
+                    9,
+                    0,
+                    0,
+                    0
+                  ]
+                ]
+              },
+              {
+                "name": "坠星",
+                "length": 11,
+                "multiplier": 1.8,
+                "keys": [
+                  [
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  [
+                    3,
+                    -155,
+                    0,
+                    0
+                  ],
+                  [
+                    7,
+                    32,
+                    0,
+                    0
+                  ],
+                  [
+                    11,
+                    0,
+                    0,
+                    0
+                  ]
+                ]
+              }
+            ]
+          },
+          "branches": [
+            {
+              "name": "落星斩",
+              "trigger": "aerial",
+              "value": 2,
+              "cost": 22,
+              "skill": {
+                "type": "slam",
+                "power": 14,
+                "radius": 4,
+                "cooldown": 36,
+                "cost": 2
+              },
+              "fx": {
+                "shape": "ring",
+                "particle": "spark",
+                "count": 40
+              }
+            },
+            {
+              "name": "逐风挑击",
+              "trigger": "sneak",
+              "value": 0,
+              "cost": 15,
+              "skill": {
+                "type": "launch",
+                "power": 5,
+                "radius": 3,
+                "cooldown": 10,
+                "cost": 2
+              },
+              "fx": {
+                "shape": "helix",
+                "particle": "flame",
+                "count": 36
+              }
+            },
+            {
+              "name": "霜环",
+              "trigger": "after",
+              "value": 1,
+              "cost": 18,
+              "skill": {
+                "type": "pulse",
+                "power": 11,
+                "radius": 4,
+                "cooldown": 30,
+                "cost": 2
+              },
+              "fx": {
+                "shape": "ring",
+                "particle": "snow",
+                "count": 32
+              }
+            },
+            {
+              "name": "极光爆发",
+              "trigger": "charged",
+              "value": 85,
+              "cost": 60,
+              "skill": {
+                "type": "pulse",
+                "power": 24,
+                "radius": 6,
+                "cooldown": 80,
+                "cost": 2
+              },
+              "fx": {
+                "shape": "helix",
+                "particle": "rod",
+                "count": 48
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "group": "mobs",
+      "entry": {
+        "id": "prism_wing",
+        "name": "棱翼",
+        "en": "Prism Wing",
+        "species": "spider",
+        "health": 22,
+        "speed": 0.37,
+        "damage": 4,
+        "defense": 2,
+        "color": "#AE7AED",
+        "drop": "amethyst_shard",
+        "model": {
+          "bones": [
+            {
+              "id": "hull",
+              "parent": "",
+              "pivot": [
+                0,
+                -14,
+                0
+              ],
+              "boxes": [
+                {
+                  "at": [
+                    -5,
+                    -4,
+                    -4
+                  ],
+                  "size": [
+                    10,
+                    8,
+                    8
+                  ],
+                  "color": "#31415C",
+                  "faces": {
+                    "north": [
+                      0.0,
+                      0.0,
+                      4.0,
+                      8.0,
+                      0
+                    ],
+                    "south": [
+                      4.0,
+                      0.0,
+                      0.0,
+                      8.0,
+                      0
+                    ],
+                    "west": [
+                      4.0,
+                      8.0,
+                      8.0,
+                      16.0,
+                      90
+                    ],
+                    "east": [
+                      4.0,
+                      8.0,
+                      8.0,
+                      16.0,
+                      270
+                    ],
+                    "up": [
+                      4.0,
+                      8.0,
+                      8.0,
+                      16.0,
+                      180
+                    ],
+                    "down": [
+                      4.0,
+                      8.0,
+                      8.0,
+                      16.0,
+                      0
+                    ]
+                  }
+                },
+                {
+                  "at": [
+                    -4,
+                    -2,
+                    -5
+                  ],
+                  "size": [
+                    8,
+                    3,
+                    1
+                  ],
+                  "color": "#6488B8",
+                  "faces": {
+                    "north": [
+                      4.0,
+                      0.0,
+                      8.0,
+                      8.0,
+                      0
+                    ],
+                    "south": [
+                      8.0,
+                      0.0,
+                      4.0,
+                      8.0,
+                      0
+                    ],
+                    "west": [
+                      8.0,
+                      8.0,
+                      12.0,
+                      16.0,
+                      90
+                    ],
+                    "east": [
+                      8.0,
+                      8.0,
+                      12.0,
+                      16.0,
+                      270
+                    ],
+                    "up": [
+                      8.0,
+                      8.0,
+                      12.0,
+                      16.0,
+                      180
+                    ],
+                    "down": [
+                      8.0,
+                      8.0,
+                      12.0,
+                      16.0,
+                      0
+                    ]
+                  }
+                },
+                {
+                  "at": [
+                    -2,
+                    -1,
+                    -6
+                  ],
+                  "size": [
+                    4,
+                    2,
+                    1
+                  ],
+                  "color": "#59D8B0",
+                  "faces": {
+                    "north": [
+                      8.0,
+                      0.0,
+                      12.0,
+                      8.0,
+                      0
+                    ],
+                    "south": [
+                      12.0,
+                      0.0,
+                      8.0,
+                      8.0,
+                      0
+                    ],
+                    "west": [
+                      12.0,
+                      8.0,
+                      16.0,
+                      16.0,
+                      90
+                    ],
+                    "east": [
+                      12.0,
+                      8.0,
+                      16.0,
+                      16.0,
+                      270
+                    ],
+                    "up": [
+                      12.0,
+                      8.0,
+                      16.0,
+                      16.0,
+                      180
+                    ],
+                    "down": [
+                      12.0,
+                      8.0,
+                      16.0,
+                      16.0,
+                      0
+                    ]
+                  }
+                },
+                {
+                  "at": [
+                    -2,
+                    -6,
+                    -1
+                  ],
+                  "size": [
+                    4,
+                    2,
+                    3
+                  ],
+                  "color": "#EFB65E",
+                  "faces": {
+                    "north": [
+                      12.0,
+                      0.0,
+                      16.0,
+                      8.0,
+                      0
+                    ],
+                    "south": [
+                      16.0,
+                      0.0,
+                      12.0,
+                      8.0,
+                      0
+                    ],
+                    "west": [
+                      0.0,
+                      8.0,
+                      4.0,
+                      16.0,
+                      90
+                    ],
+                    "east": [
+                      0.0,
+                      8.0,
+                      4.0,
+                      16.0,
+                      270
+                    ],
+                    "up": [
+                      0.0,
+                      8.0,
+                      4.0,
+                      16.0,
+                      180
+                    ],
+                    "down": [
+                      0.0,
+                      8.0,
+                      4.0,
+                      16.0,
+                      0
+                    ]
+                  }
+                },
+                {
+                  "at": [
+                    -1,
+                    4,
+                    -1
+                  ],
+                  "size": [
+                    2,
+                    3,
+                    2
+                  ],
+                  "color": "#59D8B0",
+                  "faces": {
+                    "north": [
+                      0.0,
+                      0.0,
+                      4.0,
+                      8.0,
+                      0
+                    ],
+                    "south": [
+                      4.0,
+                      0.0,
+                      0.0,
+                      8.0,
+                      0
+                    ],
+                    "west": [
+                      4.0,
+                      8.0,
+                      8.0,
+                      16.0,
+                      90
+                    ],
+                    "east": [
+                      4.0,
+                      8.0,
+                      8.0,
+                      16.0,
+                      270
+                    ],
+                    "up": [
+                      4.0,
+                      8.0,
+                      8.0,
+                      16.0,
+                      180
+                    ],
+                    "down": [
+                      4.0,
+                      8.0,
+                      8.0,
+                      16.0,
+                      0
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "wing_l",
+              "parent": "hull",
+              "pivot": [
+                -5,
+                0,
+                0
+              ],
+              "boxes": [
+                {
+                  "at": [
+                    -8,
+                    -1,
+                    -2
+                  ],
+                  "size": [
+                    8,
+                    2,
+                    4
+                  ],
+                  "color": "#EFB65E",
+                  "faces": {
+                    "north": [
+                      4.0,
+                      0.0,
+                      8.0,
+                      8.0,
+                      0
+                    ],
+                    "south": [
+                      8.0,
+                      0.0,
+                      4.0,
+                      8.0,
+                      0
+                    ],
+                    "west": [
+                      8.0,
+                      8.0,
+                      12.0,
+                      16.0,
+                      90
+                    ],
+                    "east": [
+                      8.0,
+                      8.0,
+                      12.0,
+                      16.0,
+                      270
+                    ],
+                    "up": [
+                      8.0,
+                      8.0,
+                      12.0,
+                      16.0,
+                      180
+                    ],
+                    "down": [
+                      8.0,
+                      8.0,
+                      12.0,
+                      16.0,
+                      0
+                    ]
+                  }
+                },
+                {
+                  "at": [
+                    -9,
+                    -5,
+                    -1
+                  ],
+                  "size": [
+                    2,
+                    5,
+                    2
+                  ],
+                  "color": "#59D8B0",
+                  "faces": {
+                    "north": [
+                      8.0,
+                      0.0,
+                      12.0,
+                      8.0,
+                      0
+                    ],
+                    "south": [
+                      12.0,
+                      0.0,
+                      8.0,
+                      8.0,
+                      0
+                    ],
+                    "west": [
+                      12.0,
+                      8.0,
+                      16.0,
+                      16.0,
+                      90
+                    ],
+                    "east": [
+                      12.0,
+                      8.0,
+                      16.0,
+                      16.0,
+                      270
+                    ],
+                    "up": [
+                      12.0,
+                      8.0,
+                      16.0,
+                      16.0,
+                      180
+                    ],
+                    "down": [
+                      12.0,
+                      8.0,
+                      16.0,
+                      16.0,
+                      0
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "wing_r",
+              "parent": "hull",
+              "pivot": [
+                5,
+                0,
+                0
+              ],
+              "boxes": [
+                {
+                  "at": [
+                    0,
+                    -1,
+                    -2
+                  ],
+                  "size": [
+                    8,
+                    2,
+                    4
+                  ],
+                  "color": "#EFB65E",
+                  "faces": {
+                    "north": [
+                      12.0,
+                      0.0,
+                      16.0,
+                      8.0,
+                      0
+                    ],
+                    "south": [
+                      16.0,
+                      0.0,
+                      12.0,
+                      8.0,
+                      0
+                    ],
+                    "west": [
+                      0.0,
+                      8.0,
+                      4.0,
+                      16.0,
+                      90
+                    ],
+                    "east": [
+                      0.0,
+                      8.0,
+                      4.0,
+                      16.0,
+                      270
+                    ],
+                    "up": [
+                      0.0,
+                      8.0,
+                      4.0,
+                      16.0,
+                      180
+                    ],
+                    "down": [
+                      0.0,
+                      8.0,
+                      4.0,
+                      16.0,
+                      0
+                    ]
+                  }
+                },
+                {
+                  "at": [
+                    7,
+                    -5,
+                    -1
+                  ],
+                  "size": [
+                    2,
+                    5,
+                    2
+                  ],
+                  "color": "#59D8B0",
+                  "faces": {
+                    "north": [
+                      0.0,
+                      0.0,
+                      4.0,
+                      8.0,
+                      0
+                    ],
+                    "south": [
+                      4.0,
+                      0.0,
+                      0.0,
+                      8.0,
+                      0
+                    ],
+                    "west": [
+                      4.0,
+                      8.0,
+                      8.0,
+                      16.0,
+                      90
+                    ],
+                    "east": [
+                      4.0,
+                      8.0,
+                      8.0,
+                      16.0,
+                      270
+                    ],
+                    "up": [
+                      4.0,
+                      8.0,
+                      8.0,
+                      16.0,
+                      180
+                    ],
+                    "down": [
+                      4.0,
+                      8.0,
+                      8.0,
+                      16.0,
+                      0
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "clips": {
+            "idle": {
+              "length": 40,
+              "tracks": {},
+              "positions": {
+                "hull": [
+                  [
+                    0,
+                    0.0,
+                    -0.0,
+                    0.0
+                  ],
+                  [
+                    20,
+                    0.0,
+                    -2.0,
+                    0.0
+                  ],
+                  [
+                    40,
+                    0.0,
+                    -0.0,
+                    0.0
+                  ]
+                ]
+              }
+            },
+            "walk": {
+              "length": 20,
+              "tracks": {
+                "wing_l": [
+                  [
+                    0,
+                    -0.0,
+                    0.0,
+                    20.0
+                  ],
+                  [
+                    10,
+                    -0.0,
+                    0.0,
+                    -25.0
+                  ],
+                  [
+                    20,
+                    -0.0,
+                    0.0,
+                    20.0
+                  ]
+                ],
+                "wing_r": [
+                  [
+                    0,
+                    -0.0,
+                    0.0,
+                    -20.0
+                  ],
+                  [
+                    10,
+                    -0.0,
+                    0.0,
+                    25.0
+                  ],
+                  [
+                    20,
+                    -0.0,
+                    0.0,
+                    -20.0
+                  ]
+                ]
+              }
+            },
+            "attack": {
+              "length": 12,
+              "tracks": {},
+              "scales": {
+                "hull": [
+                  [
+                    0,
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  [
+                    6,
+                    1.15,
+                    1.15,
+                    1.15
+                  ],
+                  [
+                    12,
+                    1.0,
+                    1.0,
+                    1.0
+                  ]
+                ]
+              }
+            }
+          },
+          "sheet": "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAYAAACinX6EAAACyElEQVR42u2YPW4UURCEfQBSLAISROATWPLGBCBvQOIb+AKOnJiAnJQrgEiQ05UjzuALOEFybm1EgK23UqGipur9zIaeoDQ/b5L+pl/3qz54tTp73EenR+/20ss3J3vpxfv1XjooQfzY3s0SADw+fJ8lALj9/XeWAODrn/tZ+g/A6ubXROX92/OrnXStvGMA258fJirvrz8e76Rr5R0DuPyymai8X60vdtK18o4BvN58m6i8P/z0eSddK++qABA8rqMAEDyuowAQPK6jABA8rkMA+M8DwggA/vOAMAKA/zwgjADgPw8I3QBwj8DxrBASANwjcDwrhAQA9wgczwohAcA9AsezQrAAOHgGgC2g6wqAg2cA2AK6rgA4eAaALaDrCoCDZwDYAro+6QIcnAJgCA6ABqcAGIIDoMEpAIbgAGhwCoAhWABp72sG8LrLgATArbsMSADcusuABMCtxxqgAFz612qAAnDpX6sBCsClf60GKACX/haAVv209xMArfpp7ycAWvXT3k8AtOqnvd8EwBA4O3oBMATOjl4ADIGzoxcAQ+DsqALgwLQlavCuDXJg2hI1eNcGOTBtiRq8a4McmLZEDd62QQdA+/4oAO37owC0748C0L7fDaBXCUCvEoBeJQC9+gfg2dthCBa3Jv2Gg4HFrUm/4WBgcWvSbzgYWNya9JtlHuC8gCt6ziwlL+CKnjNLyQu4oufMUvICrug5s7QAKADmpj80N/2huekPzU1/qGqH3ZkgucF05K2NyVp22J0JkhtMR97amKzpBltzwpYbbM0JW26wNSdsucHWnHABUAOQjsO9ANJxuBdAOg73AkjH4QVAAlAbgadZgXqBNAJPswL1AmkEnmYF6gXSCDzNCpY2yG0wzf/ToCRlQMsKtzKgZYVbGdCywvEkuACQApeUiqAWuKRUBLXAJaUiqAUuyRbB52yHnwAbYig5EjbUHAAAAABJRU5ErkJggg=="
+        }
+      }
+    }
+  ]
+}
