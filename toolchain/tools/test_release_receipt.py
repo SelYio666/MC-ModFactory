@@ -4,6 +4,8 @@ import unittest
 from pathlib import Path
 
 import release_receipt
+import gametest_report
+import shutil
 
 
 class ReleaseReceiptTests(unittest.TestCase):
@@ -71,7 +73,39 @@ class ReleaseReceiptTests(unittest.TestCase):
             release_receipt.create_receipt(self.batch, receipt_path, reviewer_jobs=["bad-job-id"])
         self.assertFalse(receipt_path.exists())
 
+    def fresh_report(self, returncode=0):
+        source = self.root / "gradle.log"
+        before = gametest_report.snapshot_inputs([source])
+        source.write_text("[GameTest] PASS smoke\n", encoding="utf8")
+        gametest_report.write_run_report([source], self.gamecheck, command=["gradle", "runGameTestServer"],
+                                         returncode=returncode, before=before)
+        return source
+
+    def test_rejects_bare_pass_and_manually_imported_gamecheck(self):
+        source = self.root / "old.log"
+        source.write_text("[GameTest] PASS old\n", encoding="utf8")
+        for raw in (True, False):
+            if not raw:
+                gametest_report.write_report([source], self.gamecheck)
+            with self.assertRaises(release_receipt.ReceiptError):
+                release_receipt.create_receipt(self.batch, self.root / "receipt.json",
+                                               gamecheck=self.gamecheck, require_gamecheck_pass=True)
+
+    def test_verify_and_replay_recheck_moved_sources(self):
+        self.fresh_report()
+        release_receipt.create_receipt(self.batch, self.root / "receipt.json",
+                                       gamecheck=self.gamecheck, require_gamecheck_pass=True)
+        with tempfile.TemporaryDirectory() as moved:
+            shutil.copytree(self.root, moved, dirs_exist_ok=True)
+            receipt = Path(moved) / "receipt.json"
+            self.assertTrue(release_receipt.replay_receipt(receipt)["ok"])
+            (Path(moved) / "gradle.log").write_text("[GameTest] PASS other\n", encoding="utf8")
+            for verify in (release_receipt.verify_receipt, release_receipt.replay_receipt):
+                with self.assertRaisesRegex(release_receipt.ReceiptError, "changed"):
+                    verify(receipt)
+
     def test_require_gamecheck_pass_allows_pass_report(self):
+        self.fresh_report()
         receipt_path = self.root / "RELEASE_RECEIPT.json"
         release_receipt.create_receipt(
             self.batch,

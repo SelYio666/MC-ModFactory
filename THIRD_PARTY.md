@@ -15,7 +15,7 @@
 
 分享时请遵守 [Minecraft EULA](https://www.minecraft.net/en-us/eula) 与 [Minecraft 使用指南](https://www.minecraft.net/en-us/usage-guidelines)。发布页面需注明项目维护者及有效联系渠道，并明确说明与 Mojang、Microsoft 的关系。
 
-## V2.3 Beta 外部服务与示例
+## V2.4 RC 外部服务与示例
 
 本版提供 Foreman 适配代码。Node.js、Foreman、各家客户端、登录配置和运行历史均由使用者在本机独立管理。使用前请确认各服务的数据和费用条款。松风林地示例包含经复核的 AI 辅助生成配置和本项目的原创模型。工作台中的部分模块经过多个 AI 协作编写、整合和自动化测试。分发自己的模组前请核对输入素材与服务条款。
 
@@ -26,3 +26,7 @@ mariner.model.json 与潮汐剑士新增骨骼和动作由本项目制作。导�
 ## V2.0 角色素材
 
 潮汐剑士与余烬守卫使用本项目的程序化皮肤与自编动作。参考工程的角色、模型、贴图与动作文件未随项目分发。自定义皮肤会进入导出的角色文件和生成的模组，分享前请核对素材授权。
+
+## MC-Factory Toolchain
+
+本地集成自 mc-factory-toolchain 提交 b4c4508，按 [原 MIT 许可](toolchain/LICENSE) 保留声明。独立 CLI 的 jsonschema 和 Pillow 按需安装，未打包第三方 Python 运行库。工具链的原示例批次、素材及交接记录不随本版源码 ZIP 分发。

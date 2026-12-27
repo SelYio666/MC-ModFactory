@@ -3,6 +3,8 @@
 Output folder (a classpath root):
   assets/mc_cast/balance.json   copy of the game's balance.json with the new enemies/boss added
   assets/mc_cast/vfx_pack.json  compiled VFX budgets, read by the mod's FactoryVfx
+  assets/mc_cast/{characters,weapons,skills,animation_reports}.json
+                               validated source arrays for downstream import (when present)
   EXPORT_REPORT.json            what was added, source answer hashes, numbers outside the game's ranges
 
 Only answers with a valid acceptance record are used. `--preview` drops that rule for a look,
@@ -28,6 +30,75 @@ import toolchain_plan as tp  # noqa: E402
 from wave_runner import WaveRunner  # noqa: E402
 
 ELEMENTS = ("neutral", "frost", "fire", "volt")
+CONTENT_FILES = {
+    "character": "characters.json",
+    "weapon": "weapons.json",
+    "skill": "skills.json",
+    "animation": "animation_reports.json",
+}
+
+
+def _record_content(content, kind, items, batch_index, ticket, digest):
+    catalog = content.setdefault(kind, {})
+    for item in items:
+        # Animation reports have a retargeting pair and a weapon template, no clip ID.
+        if kind == "animation":
+            identity = {k: item[k] for k in ("sourceCharacter", "targetCharacter", "weaponTemplate")}
+        else:
+            identity = {"id": item["id"]}
+        key = tuple(identity.values())
+        if key in catalog:
+            raise tp.StateError(f"duplicate {kind} in export: {identity}")
+        provenance = dict(identity, batch_index=batch_index, ticket=ticket, answer_sha256=digest)
+        catalog[key] = (item, provenance)
+
+
+def _prepare_content(content, report):
+    """Resolve references across batches before creating the destination directory."""
+    if not content:
+        return {}
+    rows = {kind: [item for item, _ in catalog.values()] for kind, catalog in content.items()}
+    characters = {c["id"]: c for c in rows.get("character", [])}
+    skills = {s["id"]: s for s in rows.get("skill", [])}
+    weapons = {w["template"] for w in rows.get("weapon", [])}
+    external = []
+
+    def require_ref(owner, field, ref, pool):
+        if not ref.strip() or (pool and ref not in pool):
+            raise tp.StateError(f"{owner}: unknown {field} {ref!r}")
+        if not pool:
+            # A single-category export may depend on another pack.
+            external.append({"owner": owner, "field": field, "value": ref})
+
+    for cid, c in characters.items():
+        require_ref(cid, "weaponType", c["weaponType"], weapons)
+        clips = set(c["animations"])
+        for sid in c["skills"]:
+            require_ref(cid, "skill", sid, skills)
+            if sid in skills:
+                for clip in skills[sid].get("events", {}).get("animation", []):
+                    require_ref(f"{cid}/{sid}", "animation", clip, clips)
+    for a in rows.get("animation", []):
+        target, template = a["targetCharacter"], a["weaponTemplate"]
+        require_ref(a["sourceCharacter"], "targetCharacter", target, characters)
+        require_ref(target, "weaponTemplate", template, weapons)
+        if target in characters and characters[target]["weaponType"] != template:
+            raise tp.StateError(f"{target}: incompatible weaponTemplate {template!r}")
+
+    report["external_references"] = external
+    report["content"] = {}
+    payloads = {}
+    for kind, catalog in content.items():
+        filename = CONTENT_FILES[kind]
+        raw = json.dumps(rows[kind], ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
+        payloads[filename] = raw
+        report["content"][kind] = {
+            "path": "assets/mc_cast/" + filename,
+            "count": len(catalog),
+            "sha256": fio.sha256(raw),
+            "entries": [source for _, source in catalog.values()],
+        }
+    return payloads
 
 
 def _answer(w: WaveRunner, tid: str, preview: bool) -> tuple[str, str]:
@@ -137,13 +208,23 @@ def export(batch, out: Path, base_balance: Path = sc.DEFAULT_BALANCE, element: s
     if asset_report is not None:
         report["assets"] = asset_report
     vfx_out = []
-    for bdir, el in pairs:
+    content = {}
+    for batch_index, (bdir, el) in enumerate(pairs):
         n0 = len(vfx_out)
-        _collect_batch(bdir, preview, bal, game_scale, el, report, vfx_out)
+        _collect_batch(bdir, preview, bal, game_scale, el, report, vfx_out, content, batch_index)
         for v in vfx_out[n0:]:
             v["element"] = el
-    if not report["added_enemies"] and not report["vfx"]:
-        raise tp.StateError("nothing to export: no accepted enemy, boss or vfx answers")
+    chs = report.pop("chapters_raw", [])
+    if not (report["added_enemies"] or report["vfx"] or chs or content):
+        raise tp.StateError("nothing to export: no accepted content")
+    payloads = _prepare_content(content, report)
+    keys = [r["claimKey"] for c in chs for r in c["rewards"]]
+    if len(keys) != len(set(keys)):
+        raise tp.StateError("two chapters share a reward claimKey")
+    for ch in chs:
+        missing = sorted({e for n in ch["nodes"] for e in n.get("enemyIds", [])} - set(bal["enemies"]))
+        if missing:
+            raise tp.StateError(f"chapter {ch['id']} uses enemies not in this export: {missing}")
     d = out / "assets" / "mc_cast"
     d.mkdir(parents=True)
     if flipbooks:
@@ -159,14 +240,8 @@ def export(batch, out: Path, base_balance: Path = sc.DEFAULT_BALANCE, element: s
         report["flipbooks"] = fb.import_into(out, used) if used else None
     (d / "balance.json").write_text(json.dumps(bal, ensure_ascii=False, indent=2), encoding="utf-8")
     (d / "vfx_pack.json").write_text(json.dumps(vfx_out, ensure_ascii=False, indent=2), encoding="utf-8")
-    chs = report.pop("chapters_raw", [])
-    keys = [r["claimKey"] for c in chs for r in c["rewards"]]
-    if len(keys) != len(set(keys)):
-        raise tp.StateError("two chapters share a reward claimKey")
-    for ch in chs:
-        missing = sorted({e for n in ch["nodes"] for e in n.get("enemyIds", [])} - set(bal["enemies"]))
-        if missing:
-            raise tp.StateError(f"chapter {ch['id']} uses enemies not in this export: {missing}")
+    for filename, payload in payloads.items():
+        (d / filename).write_bytes(payload)
     if chs:
         # first chapter also as factory_chapter.json, so older loaders keep working
         (d / "factory_chapter.json").write_text(json.dumps(chs[0], ensure_ascii=False, indent=2), encoding="utf-8")
@@ -177,13 +252,13 @@ def export(batch, out: Path, base_balance: Path = sc.DEFAULT_BALANCE, element: s
     return report
 
 
-def _collect_batch(batch, preview, bal, game_scale, element, report, vfx_out):
+def _collect_batch(batch, preview, bal, game_scale, element, report, vfx_out, content, batch_index):
     w = WaveRunner(Path(batch), Path(batch) / "_no_runs", None)
     report["plan_fingerprints"][str(batch)] = w.fp
     try:
         for t in w.tickets:
             kind = checks.tag_of(w.text[t.id])
-            if kind not in ("enemy", "boss", "vfx", "chapter"):
+            if kind not in ("enemy", "boss", "vfx", "chapter") and kind not in CONTENT_FILES:
                 continue
             try:
                 text, digest = _answer(w, t.id, preview)
@@ -193,8 +268,12 @@ def _collect_batch(batch, preview, bal, game_scale, element, report, vfx_out):
             res = checks.run_check(kind, text, w._known(t), sc.parse(w.text[t.id]))
             if not res["ok"]:
                 raise tp.StateError(f"{t.id} no longer passes its check: {res['errors'][:3]}")
-            report["sources"][t.id] = digest
+            source_key = t.id if t.id not in report["sources"] else f"{batch_index}:{t.id}"
+            report["sources"][source_key] = digest
             items = checks._as_list(checks.extract_json(text), kind)
+            if kind in CONTENT_FILES:
+                _record_content(content, kind, items, batch_index, t.id, digest)
+                continue
             if kind == "chapter":
                 if any(c["id"] == items[0]["id"] for c in report.setdefault("chapters_raw", [])):
                     raise tp.StateError(f"chapter id {items[0]['id']} appears twice")

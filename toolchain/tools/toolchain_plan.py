@@ -107,7 +107,7 @@ def topo_order(tickets: list[Ticket]) -> list[str]:
     return order
 
 
-def parse_tickets(raw: Any) -> list[Ticket]:
+def parse_tickets(raw: Any, *, routes=ROUTES) -> list[Ticket]:
     """校验 JSON 兼容列表, 返回确定性拓扑序工单。"""
     if not isinstance(raw, list) or not raw:
         raise PlanError("工单必须是非空列表")
@@ -131,7 +131,7 @@ def parse_tickets(raw: Any) -> list[Ticket]:
         if tid in deps:
             raise PlanError(f"{tid} 依赖自身")
         route = item.get("route")
-        if route not in ROUTES:
+        if route not in routes:
             raise PlanError(f"{tid} 路由非法: {route!r}")
         summary = item.get("summary")
         if not isinstance(summary, str) or not summary.strip() or len(summary) > MAX_SUMMARY:

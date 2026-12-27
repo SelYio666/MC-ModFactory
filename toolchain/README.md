@@ -2,7 +2,7 @@
 
 MC-Factory Toolchain is a Python 3.11+ toolkit for planning, dispatching, validating, reviewing, and exporting Minecraft 1.21.1 NeoForge content.
 
-This repository contains the v13.2 toolchain, the small validator modules it needs, an example batch, and one exported reference pack. Runtime state, local logs, model handoff records, caches, and machine-specific paths are intentionally excluded.
+This is the local 2.4 RC integration of the v13.2 tools and validators. Original sample batches and reference packs are omitted from the distributable ZIP. Runtime state, local logs, model handoff records, caches, and machine-specific paths are intentionally excluded.
 
 ## Features
 
@@ -38,7 +38,7 @@ Run the tests from the repository root:
 python -B -X utf8 -m unittest discover -s tools -p "test*.py"
 ```
 
-Preview the example batch:
+Preview the optional original example batch when present in the local source tree:
 
 ```powershell
 python -B -X utf8 tools\wave_runner.py examples\pack-volt1 preview

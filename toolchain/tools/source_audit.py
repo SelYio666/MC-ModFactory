@@ -105,22 +105,39 @@ def _printable_strings(data: bytes) -> list[str]:
 
 def _texture_references(entries: list[dict], data_by_path: dict[str, bytes]) -> list[str]:
     known_paths = {e["path"].casefold() for e in entries}
-    known_names = {PurePosixPath(e["path"]).name.casefold() for e in entries}
+    import posixpath
+    if __package__:
+        from .pmx_reader import parse_pmx
+    else:
+        from pmx_reader import parse_pmx
     refs = set()
     for entry in entries:
         if entry["kind"] != "pmx":
             continue
-        for token in _printable_strings(data_by_path.get(entry["path"], b"")):
+        data = data_by_path.get(entry["path"], b"")
+        try:
+            paths = parse_pmx(data, entry["path"])["texture_paths"]
+        except (ValueError, OverflowError):
+            paths = None
+        if paths is not None:
+            for path in paths:
+                if not path:
+                    continue
+                key = posixpath.normpath(posixpath.join(posixpath.dirname(entry["path"]),path.replace("\\","/")))
+                if key.casefold() not in known_paths:
+                    refs.add(key)
+            continue
+        for token in _printable_strings(data):
             cleaned = token.strip().replace("\\", "/")
             if Path(cleaned).suffix.lower() not in IMAGE_EXTENSIONS:
                 continue
             cleaned = cleaned.lstrip("./")
-            if cleaned.casefold() not in known_paths and PurePosixPath(cleaned).name.casefold() not in known_names:
+            if cleaned.casefold() not in known_paths:
                 refs.add(cleaned)
     return sorted(refs, key=str.casefold)
 
 
-def audit(source: Path) -> dict:
+def audit(source: Path, *, models=None) -> dict:
     source = Path(source).expanduser().resolve()
     if source.is_dir():
         entries, invalid, source_kind = _inventory_directory(source)
@@ -132,7 +149,10 @@ def audit(source: Path) -> dict:
         invalid = []
         data_by_path = {}
         with zipfile.ZipFile(source) as archive:
-            for info in archive.infolist():
+            members = archive.infolist()
+            if len(members)>20000 or sum(info.file_size for info in members)>512*1024*1024:
+                raise ValueError("ZIP exceeds 20000 entries or 512 MiB uncompressed")
+            for info in members:
                 if info.is_dir() or info.filename.endswith(("/", "\\")):
                     continue
                 safe = _safe_member(info.filename)
@@ -146,6 +166,8 @@ def audit(source: Path) -> dict:
     else:
         raise ValueError("source must be a directory or a .zip file")
 
+    if models is not None:
+        models.update((k,v) for k,v in data_by_path.items() if _kind(k) in ("pmx","vmd"))
     entries.sort(key=lambda e: e["path"].casefold())
     inventory_bytes = b"".join(
         f"{e['path']}\0{e['size']}\0{e['sha256']}\n".encode("utf-8") for e in entries

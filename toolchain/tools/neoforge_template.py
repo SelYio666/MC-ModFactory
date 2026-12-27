@@ -10,8 +10,16 @@ from typing import Any
 
 DEFAULT_MINECRAFT_VERSION = "1.21.1"
 DEFAULT_NEO_VERSION = "21.1.268"
-DEFAULT_MODDEV_VERSION = "2.0.151"
-DEFAULT_PARCHMENT_VERSION = "2024.11.17"
+DEFAULT_MODDEV_VERSION = "2.0.150"
+DEFAULT_PARCHMENT_VERSION = ""
+_VERSION_RE = re.compile(r"^[0-9][0-9A-Za-z._+-]*$")
+_JAVA_KEYWORDS = frozenset("""
+    abstract assert boolean break byte case catch char class const continue default do
+    double else enum extends final finally float for goto if implements import instanceof
+    int interface long native new package private protected public return short static
+    strictfp super switch synchronized this throw throws transient try void volatile while
+    true false null _
+""".split())
 _MOD_ID_RE = re.compile(r"^[a-z][a-z0-9_]{1,63}$")
 _GROUP_ID_RE = re.compile(r"^[a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*)+$")
 
@@ -24,10 +32,17 @@ def _validate_text(value: str, field: str) -> str:
     value = str(value).strip()
     if not value:
         raise TemplateError(f"{field} must not be empty")
-    if any(char in value for char in "\r\n"):
+    if not value.isprintable():
         raise TemplateError(f"{field} must be a single line")
     if any(char in value for char in '\\\"=$#') or "'''" in value:
         raise TemplateError(f"{field} contains a character that cannot be safely written to the generated project")
+    return value
+
+
+def _validate_version(value: str, field: str) -> str:
+    value = _validate_text(value, field)
+    if not _VERSION_RE.fullmatch(value):
+        raise TemplateError(f"{field} must be a version number such as 1.0.0")
     return value
 
 
@@ -40,7 +55,7 @@ def _validate_mod_id(value: str) -> str:
 
 def _validate_group_id(value: str) -> str:
     value = _validate_text(value, "group_id")
-    if not _GROUP_ID_RE.fullmatch(value):
+    if not _GROUP_ID_RE.fullmatch(value) or _JAVA_KEYWORDS.intersection(value.split(".")):
         raise TemplateError("group_id must be a dotted Java package name")
     return value
 
@@ -49,10 +64,16 @@ def _pascal_case(mod_id: str) -> str:
     return "".join(part[:1].upper() + part[1:] for part in mod_id.split("_") if part) or "Mod"
 
 
+def _property_text(value: str) -> str:
+    # Java properties use Latin-1. Escapes also preserve surrogate pairs.
+    raw = value.encode("utf-16-be")
+    units = (int.from_bytes(raw[i:i+2], "big") for i in range(0, len(raw), 2))
+    return "".join(chr(u) if u < 128 else f"\\u{u:04x}" for u in units)
+
+
 def _render(template: str, values: dict[str, str]) -> str:
-    for key, value in values.items():
-        template = template.replace(f"__{key}__", value)
-    return template.rstrip() + "\n"
+    result = re.sub(r"__([A-Z_]+?)__", lambda m: values[m[1]], template)
+    return result.rstrip() + "\n"
 
 
 def _files(values: dict[str, str]) -> dict[str, str]:
@@ -67,21 +88,12 @@ def _files(values: dict[str, str]) -> dict[str, str]:
     }
 }
 
-plugins {
-    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
-}
-
 rootProject.name = '__MOD_ID__'
 """, values),
         "build.gradle": _render("""plugins {
     id 'java-library'
     id 'maven-publish'
     id 'net.neoforged.moddev' version '__MODDEV_VERSION__'
-    id 'idea'
-}
-
-tasks.named('wrapper', Wrapper).configure {
-    distributionType = Wrapper.DistributionType.BIN
 }
 
 version = mod_version
@@ -94,7 +106,7 @@ base {
 sourceSets.main.resources {
     srcDir('src/generated/resources')
     exclude("**/*.bbmodel")
-    exclude("src/generated/**/.cache")
+    exclude("**/.cache/**")
 }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
@@ -102,26 +114,27 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 neoForge {
     version = project.neo_version
 
-    parchment {
-        mappingsVersion = project.parchment_mappings_version
-        minecraftVersion = project.parchment_minecraft_version
+    if (project.parchment_mappings_version) {
+        parchment {
+            mappingsVersion = project.parchment_mappings_version
+            minecraftVersion = project.parchment_minecraft_version
+        }
     }
 
     runs {
-        client {
-            client()
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
-        }
+        client { client() }
 
         server {
             server()
             programArgument '--nogui'
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 
         gameTestServer {
             type = "gameTestServer"
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            jvmArgument '-Xmx512m'
+            jvmArgument '-XX:+UseSerialGC'
+            jvmArgument '-XX:TieredStopAtLevel=1'
+            jvmArgument '-XX:ReservedCodeCacheSize=64m'
         }
 
         data {
@@ -129,10 +142,6 @@ neoForge {
             programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
         }
 
-        configureEach {
-            systemProperty 'forge.logging.markers', 'REGISTRIES'
-            logLevel = org.slf4j.event.Level.DEBUG
-        }
     }
 
     mods {
@@ -142,11 +151,15 @@ neoForge {
     }
 }
 
-configurations {
-    runtimeClasspath.extendsFrom localRuntime
-}
-
-dependencies {
+// Keep the test available to the development server only.
+tasks.named('jar') { exclude '**/__GAME_TEST_CLASS__*.class' }
+if (System.getProperty('os.name').startsWith('Windows')) {
+    configurations.matching {
+        it.name.startsWith('gameTestServer') || it.name.startsWith('client') ||
+        it.name.startsWith('server') || it.name.startsWith('data')
+    }.configureEach {
+        exclude group: 'io.netty', module: 'netty-transport-native-epoll'
+    }
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
@@ -161,6 +174,7 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
             mod_version            : mod_version,
     ]
     inputs.properties replaceProperties
+    filteringCharset = 'UTF-8'
     expand replaceProperties
     from "src/main/templates"
     into "build/generated/sources/modMetadata"
@@ -177,7 +191,7 @@ publishing {
     }
     repositories {
         maven {
-            url "file://${project.projectDir}/repo"
+            url = uri('repo')
         }
     }
 }
@@ -186,18 +200,9 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
-idea {
-    module {
-        downloadSources = true
-        downloadJavadoc = true
-    }
-}
 """, values),
-        "gradle.properties": _render("""org.gradle.jvmargs=-Xmx1G
-org.gradle.daemon=true
-org.gradle.parallel=true
-org.gradle.caching=true
-org.gradle.configuration-cache=true
+        "gradle.properties": _render("""org.gradle.jvmargs=-Xmx512m -Dfile.encoding=UTF-8
+org.gradle.workers.max=2
 
 parchment_minecraft_version=__MINECRAFT_VERSION__
 parchment_mappings_version=__PARCHMENT_VERSION__
@@ -207,35 +212,48 @@ neo_version=__NEO_VERSION__
 loader_version_range=[1,)
 
 mod_id=__MOD_ID__
-mod_name=__MOD_NAME__
-mod_license=__MOD_LICENSE__
+mod_name=__PROPERTY_NAME__
+mod_license=__PROPERTY_LICENSE__
 mod_version=__MOD_VERSION__
 mod_group_id=__GROUP_ID__
 """, values),
         f"src/main/java/{package_path}/{class_name}.java": _render("""package __GROUP_ID__;
 
+import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
-@Mod(__MOD_ID__.Mod.MOD_ID)
+@Mod(__CLASS_NAME__.MOD_ID)
 public final class __CLASS_NAME__ {
     public static final String MOD_ID = "__MOD_ID__";
+    private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MOD_ID);
 
     public __CLASS_NAME__(IEventBus modEventBus) {
+        ITEMS.registerSimpleItem("starter_token", new Item.Properties().stacksTo(16));
+        ITEMS.register(modEventBus);
     }
 }
-""".replace("__MOD_ID__.Mod.MOD_ID", "__CLASS_NAME__.MOD_ID"), values),
+""", values),
         f"src/main/java/{package_path}/{game_test_class}.java": _render("""package __GROUP_ID__;
 
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+@GameTestHolder(__CLASS_NAME__.MOD_ID)
+@PrefixGameTestTemplate(false)
 public final class __GAME_TEST_CLASS__ {
-    private __GAME_TEST_CLASS__() {
-    }
-
-    @GameTest(template = "empty")
+    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty")
     public static void smokeTest(GameTestHelper helper) {
+        var key = ResourceLocation.fromNamespaceAndPath(__CLASS_NAME__.MOD_ID, "starter_token");
+        helper.assertTrue(BuiltInRegistries.ITEM.containsKey(key), "Missing " + key);
+        var stack = BuiltInRegistries.ITEM.get(key).getDefaultInstance();
+        helper.assertTrue(stack.getMaxStackSize() == 16, "Wrong stack limit on " + key);
+        System.out.println("FACTORY_GAME_PASS __MOD_ID__");
         helper.succeed();
     }
 }
@@ -249,7 +267,7 @@ modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
 description='''
-__MOD_NAME__ generated by MC-Factory Toolchain.
+${mod_name} generated by MC-Factory Toolchain.
 '''
 
 [[dependencies.${mod_id}]]
@@ -273,8 +291,13 @@ side="BOTH"
   }
 }
 """, values),
+        f"src/main/resources/assets/{mod_id}/models/item/starter_token.json": _render("""{
+  "parent": "minecraft:item/generated",
+  "textures": { "layer0": "minecraft:item/amethyst_shard" }
+}
+""", values),
         f"src/main/resources/assets/{mod_id}/lang/en_us.json": _render("""{
-  "itemGroup.__MOD_ID__": "__MOD_NAME__"
+  "item.__MOD_ID__.starter_token": "__MOD_NAME__ Token"
 }
 """, values),
         "README.md": _render("""# __MOD_NAME__
@@ -283,7 +306,7 @@ This project was generated by MC-Factory Toolchain for Minecraft __MINECRAFT_VER
 
 ## Commands
 
-Use a Java 21 environment and a Gradle installation compatible with ModDevGradle.
+Use JDK 21 and Gradle 9.2.1. The default mappings need no additional Parchment dependency.
 
 ```powershell
 gradle runClient
@@ -292,10 +315,13 @@ gradle runData
 gradle build
 ```
 
-The `runGameTestServer` task executes the smoke test in `__GAME_TEST_CLASS__`. Add the generated log or JUnit result to the toolchain report command after a test run.
+The `runGameTestServer` task executes `__GAME_TEST_CLASS__`, which checks that
+`__MOD_ID__:starter_token` is registered and stacks to 16. Test classes are excluded
+from the distributable JAR. To summarize the latest server log, point Python at
+the toolchain directory from the generated project root.
 
 ```powershell
-python tools/gametest_report.py run/latest.log --output run/GAME_TEST_REPORT.json
+python "$env:FACTORY_TOOLCHAIN/tools/gametest_report.py" run/logs/latest.log --output run/GAME_TEST_REPORT.json
 ```
 
 The project intentionally does not bundle the Gradle wrapper binary. Run `gradle wrapper` in this directory when you are ready to pin the wrapper distribution for your project.
@@ -319,12 +345,13 @@ def create_project(
     mod_id = _validate_mod_id(mod_id)
     mod_name = _validate_text(mod_name or _pascal_case(mod_id), "mod_name")
     group_id = _validate_group_id(group_id or f"com.example.{mod_id}")
-    mod_version = _validate_text(mod_version, "version")
+    mod_version = _validate_version(mod_version, "version")
     mod_license = _validate_text(mod_license, "license")
-    minecraft_version = _validate_text(minecraft_version, "minecraft_version")
-    neo_version = _validate_text(neo_version, "neo_version")
-    moddev_version = _validate_text(moddev_version, "moddev_version")
-    parchment_version = _validate_text(parchment_version, "parchment_version")
+    minecraft_version = _validate_version(minecraft_version, "minecraft_version")
+    neo_version = _validate_version(neo_version, "neo_version")
+    moddev_version = _validate_version(moddev_version, "moddev_version")
+    if parchment_version:
+        parchment_version = _validate_version(parchment_version, "parchment_version")
 
     destination = Path(output).expanduser().resolve()
     if destination.exists():
@@ -332,9 +359,10 @@ def create_project(
     values = {
         "MOD_ID": mod_id,
         "MOD_NAME": mod_name,
+        "PROPERTY_NAME": _property_text(mod_name),
+        "PROPERTY_LICENSE": _property_text(mod_license),
         "GROUP_ID": group_id,
         "MOD_VERSION": mod_version,
-        "MOD_LICENSE": mod_license,
         "MINECRAFT_VERSION": minecraft_version,
         "NEO_VERSION": neo_version,
         "MODDEV_VERSION": moddev_version,

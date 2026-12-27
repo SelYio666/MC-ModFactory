@@ -5,7 +5,10 @@ import argparse
 import json
 from pathlib import Path
 
-from release_receipt import ReceiptError, replay_receipt
+if __package__:
+    from .release_receipt import ReceiptError, replay_receipt
+else:
+    from release_receipt import ReceiptError, replay_receipt
 
 
 def main(argv=None) -> int:

@@ -68,9 +68,9 @@ function homeView() {
     + `<button type="button" class="mfhome-btn" data-act="check">${ic('check')}<span>发布前检查</span></button>`
     + `<button type="button" class="mfhome-btn" data-act="env">${ic('hammer')}<span>环境配置</span></button>`
     + `<button type="button" class="mfhome-btn" data-act="backups">${ic('folder')}<span>恢复配置</span></button></div></div>`
-    + `<div class="mfhome-card mfhome-ai"><div class="mfhome-head"><h2>${ic('hero')}AI 模组助手</h2><span class="mfhome-badge mfhome-amber">可选 · Foreman</span></div>`
-    + `<p class="mfhome-msg">用描述生成角色、武器、生物、技能树和骨骼动画，或诊断编译错误。</p>`
-    + `<button type="button" class="mfhome-btn mfhome-ai-btn" data-act="ai">${ic('hero')}<span>打开 AI 助手</span></button></div>`
+    + `<div class="mfhome-card mfhome-ai"><div class="mfhome-head"><h2>${ic('hero')}多 AI 生产中心</h2><span class="mfhome-badge mfhome-amber">可选 · Foreman</span></div>`
+    + `<p class="mfhome-msg">拆分制作工单，分配给不同 AI。独立评审通过后，再由你确认写入。</p>`
+    + `<button type="button" class="mfhome-btn mfhome-ai-btn" data-act="production">${ic('flow')}<span>进入生产中心</span></button></div>`
     + `</div></div></div>`;
 
   const box = main.querySelector('.mfhome-runs');

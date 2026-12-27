@@ -1,4 +1,5 @@
 """Scale tag, exporter and the game's own loader. Uses the fake Foreman; no model is called."""
+import hashlib
 import json
 import tempfile
 import unittest
@@ -9,7 +10,7 @@ import checks
 import export_pack as ex
 import scale as sc
 import toolchain_plan as tp
-from test_checks import BOSS, VFX, enemy, fence
+from test_checks import ANIMATION, BOSS, CHARACTER, SKILL, VFX, WEAPON, enemy, fence
 from test_wave_runner import Base
 
 GAME = sc.derive()
@@ -98,6 +99,97 @@ class Export(Base):
         (self.batch / "outputs" / "E-a1.txt").write_text(fence([game_enemy("chaser")]), encoding="utf-8")
         with self.assertRaises(tp.StateError):
             ex.export(self.batch, Path(str(bad) + "-preview"), preview=True)
+
+
+class ContentExport(Base):
+    def setUp(self):
+        super().setUp()
+        self.out = Path(self.tmp.name) / "pack"
+
+    def produce(self, folder, *answers, accept=True):
+        self.w.close()
+        self.batch = Path(self.tmp.name) / folder
+        self.batch.mkdir()
+        tasks = [{"id": f"T{i}", "deps": [], "route": "kiro", "summary": f"[check:{kind}] fixture"}
+                 for i, (kind, _) in enumerate(answers)]
+        (self.batch / "plan.json").write_text(json.dumps(tasks), encoding="utf8")
+        self.w = self.make()
+        self.approve()
+        for task, (_, item) in zip(tasks, answers):
+            self.w.send()
+            tid = task["id"]
+            self.fake.finish(self.job(tid), out=fence(item))
+            self.w.collect()
+            if accept:
+                self.w.review(tid, "owner", True)
+        return self.batch
+
+    def test_content_only_across_batches_with_same_ticket_ids(self):
+        first = self.produce("first", ("character", CHARACTER), ("animation", ANIMATION))
+        last = self.produce("last", ("weapon", [WEAPON]), ("skill", SKILL))
+        report = ex.export([first, last], self.out)
+        self.assertEqual(report, json.loads((self.out / "EXPORT_REPORT.json").read_bytes()))
+        self.assertEqual(report["external_references"], [])
+        self.assertEqual(len(report["sources"]), 4)
+        for kind, fname, original, batch, n in [
+            ("character", "characters", CHARACTER, first, 0),
+            ("animation", "animation_reports", ANIMATION, first, 1),
+            ("weapon", "weapons", WEAPON, last, 0),
+            ("skill", "skills", SKILL, last, 1),
+        ]:
+            payload = report["content"][kind]
+            self.assertEqual(payload["path"], f"assets/mc_cast/{fname}.json")
+            raw = (self.out / payload["path"]).read_bytes()
+            self.assertEqual(json.loads(raw), [original])
+            self.assertEqual(hashlib.sha256(raw).hexdigest(), payload["sha256"])
+            entry, = payload["entries"]
+            self.assertEqual(report["batches"][entry["batch_index"]], str(batch))
+            self.assertEqual(entry["ticket"], f"T{n}")
+            answer = (batch / "outputs" / f"T{n}-a1.txt").read_bytes()
+            self.assertEqual(entry["answer_sha256"], hashlib.sha256(answer).hexdigest())
+
+    def test_standalone_character_names_missing_catalogs(self):
+        batch = self.produce("single", ("character", CHARACTER))
+        report = ex.export(batch, self.out)
+        self.assertEqual({r["field"] for r in report["external_references"]}, {"skill", "weaponType"})
+        self.assertFalse((self.out / "assets/mc_cast/skills.json").exists())
+
+    def test_duplicate_ids_in_separate_batches(self):
+        a = self.produce("a", ("skill", SKILL))
+        b = self.produce("b", ("skill", SKILL))
+        with self.assertRaisesRegex(tp.StateError, "duplicate skill"):
+            ex.export([a, b], self.out)
+        self.assertFalse(self.out.exists())
+
+    def test_duplicate_animation_report(self):
+        batch = self.produce("duplicate", ("animation", [ANIMATION, ANIMATION]))
+        with self.assertRaisesRegex(tp.StateError, "duplicate animation"):
+            ex.export(batch, self.out)
+        self.assertFalse(self.out.exists())
+
+    def test_conflicting_references_abort_before_output(self):
+        for kind, bad, reason in [
+            ("weapon", dict(WEAPON, template="bow"), "weaponType"),
+            ("skill", dict(SKILL, id="other"), "unknown skill"),
+            ("skill", dict(SKILL, events={"animation": ["missing"]}), "unknown animation"),
+            ("animation", dict(ANIMATION, targetCharacter="unknown"), "targetCharacter"),
+            ("animation", dict(ANIMATION, weaponTemplate="bow"), "incompatible weaponTemplate"),
+        ]:
+            with self.subTest(reason=reason):
+                batch = self.produce(reason, ("character", CHARACTER), (kind, bad))
+                with self.assertRaisesRegex(tp.StateError, reason):
+                    ex.export(batch, self.out)
+                self.assertFalse(self.out.exists())
+
+    def test_new_types_still_require_approval_and_schema_in_preview(self):
+        batch = self.produce("review", ("weapon", WEAPON), accept=False)
+        with self.assertRaisesRegex(tp.StateError, "nothing to export"):
+            ex.export(batch, self.out)
+        (batch / "outputs" / "T0-a1.txt").write_text(fence(dict(WEAPON, length=99)), encoding="utf8")
+        preview = self.out.with_name("pack-preview")
+        with self.assertRaisesRegex(tp.StateError, "no longer passes"):
+            ex.export(batch, preview, preview=True)
+        self.assertFalse(preview.exists())
 
 
 if __name__ == "__main__":

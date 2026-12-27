@@ -10,7 +10,7 @@ import uuid
 
 from .preflight import inspect_project
 from .recovery import list_backups, load_backup
-from .build import ROOT, produce, verify, environment
+from .build import inspect_assets, ROOT, produce, verify, environment
 from .schema import read, validate, identifier, require, vanilla_items
 from .neoforge import pretty, render
 from .extensions import GEAR, discover, install
@@ -34,6 +34,9 @@ def atomic(path, data):
 
 def digest(folder):
     h = hashlib.sha256((folder/'project.json').read_bytes())
+    manifest=plain(folder/'assets_manifest.json')
+    if manifest.is_file():
+        h.update(manifest.read_bytes())
     for f in sorted(plain(folder/'textures').glob('*.png')):
         plain(f)
         info = f.stat()
@@ -53,6 +56,8 @@ class Studio:
         self.lock = threading.RLock()
         from .ai_studio import Assistant
         self.assistant=Assistant(self)
+        from .production import Production
+        self.production = Production(self)
         self.job = {}
         self.current = None
 
@@ -176,6 +181,8 @@ class Studio:
                 if self.job.get('run')==run and self.job.get('mid')==mid:self.job['ai_pending']=False
 
     def dispatch(self, q):
+        if str(q.get('action','')).startswith('prod_'):
+            return self.production.dispatch(q)
         if str(q.get('action','')).startswith('ai_'):
             return self.assistant.dispatch(q)
         with self.lock:
@@ -259,8 +266,14 @@ class Studio:
             require(digest(folder)==q.get('rev'),'磁盘文件已更改。请刷新工作台，再重新编辑。')
             if action=='check':
                 p,files,plan = render(folder)
-                return dict(files=len(files),tasks=len(plan['tasks']),fingerprint=plan['fingerprint'],
-                            checks=inspect_project(p,self.overview()['doctor']))
+                assets,_ = inspect_assets(folder)
+                checks = inspect_project(p,self.overview()['doctor'])
+                checked = assets['state']=='checked'
+                detail = (f"已校验清单中的 {assets['count']} 项素材来源、许可与摘要。" if checked else
+                          f"外部 PNG 共 {assets['external_png']} 个，未提供 assets_manifest.json。发布前请确认授权。")
+                checks.append(dict(level='ok' if checked or not assets['external_png'] else 'warn',
+                                   title='外部素材',detail=detail))
+                return dict(files=len(files),tasks=len(plan['tasks']),fingerprint=plan['fingerprint'],checks=checks)
             require(self.job.get('state')!='running','构建进行中，请完成后再操作')
             if action=='restore':
                 return self.write(folder,load_backup(folder,q.get('key')),None,None)

@@ -8,6 +8,7 @@ from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker
 
 import model_manifest
+import pmx_reader
 
 
 def _text(value=b""):
@@ -24,6 +25,7 @@ def _pmx_fixture():
     data.extend(struct.pack("<b", 0))
     data.extend(struct.pack("<b", 0))
     data.extend(struct.pack("<f", 1.0))
+    data.extend(struct.pack("<I3BI",3,0,0,0,0))  # face indices and textures
     data.extend(struct.pack("<I", 1))
     data.extend(_text() * 2)
     data.extend(struct.pack("<11f", *(0.0 for _ in range(11))))
@@ -36,18 +38,17 @@ def _pmx_fixture():
     data.extend(struct.pack("<b", -1))
     data.extend(_text())
     data.extend(struct.pack("<I", 3))
-    data.extend(struct.pack("<I", 0))
-    data.extend(struct.pack("<I", 0))
     data.extend(struct.pack("<I", 1))
     data.extend(_text() * 2)
     data.extend(struct.pack("<3f", 0, 0, 0))
     data.extend(struct.pack("<b", -1))
-    data.extend(struct.pack("<iH", 0, 0x0101))
+    data.extend(struct.pack("<iH", 0, 0x0021))
     data.extend(struct.pack("<b", 0))
     data.extend(struct.pack("<bI f I", 0, 1, 1.0, 0))
+    data.extend(struct.pack("<II",0,0))  # morphs and display frames
     data.extend(struct.pack("<I", 1))
     data.extend(_text() * 2)
-    data.extend(struct.pack("<bBBB", 0, 0, 0, 0))
+    data.extend(struct.pack("<bBHB", 0, 0, 0, 0))
     data.extend(struct.pack("<14fB", *(0.0 for _ in range(14)), 0))
     data.extend(struct.pack("<I", 1))
     data.extend(_text() * 2)
@@ -64,7 +65,7 @@ def _vmd_fixture():
         rows.append(struct.pack("<I", frame))
         rows.append(struct.pack("<7f", *(0.0 for _ in range(7))))
         rows.append(bytes(64))
-    return header + struct.pack("<I", 2) + b"".join(rows)
+    return header + b"unit".ljust(20,b"\0") + struct.pack("<I", 2) + b"".join(rows)
 
 
 class ModelManifestTests(unittest.TestCase):
@@ -98,8 +99,8 @@ class ModelManifestTests(unittest.TestCase):
             (10, struct.pack("<bB6f", 0, 0, *(0.0 for _ in range(6)))),
         ):
             data = _text() + _text() + struct.pack("<BBI", 0, morph_type, 1) + payload
-            reader = model_manifest._Reader(data, f"morph-{morph_type}")
-            model_manifest._skip_morph(reader, 1, 1, 1)
+            reader = pmx_reader._Reader(data, f"morph-{morph_type}")
+            pmx_reader._skip_morph(reader, 1, 1, 1)
             self.assertEqual(reader.offset, len(data))
 
     def test_zip_manifest_reuses_safe_source_inventory(self):

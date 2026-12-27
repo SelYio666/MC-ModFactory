@@ -6,7 +6,10 @@ import json
 import subprocess
 from pathlib import Path
 
-import gametest_report
+if __package__:
+    from . import gametest_report
+else:
+    import gametest_report
 
 
 def _command_arguments(command: list[str]) -> list[str]:
@@ -27,9 +30,24 @@ def run_gametest(
     """Run a command, then build a report even when the command fails.
 
     The returned exit code is non-zero when the command failed, report creation
-    failed, or the resulting GameTest report has status ``FAIL``.
+    failed, or the evidence is stale, failed or skipped.
     """
     command = _command_arguments(command)
+    destination = Path(output).expanduser().resolve()
+    paths = [Path(p).expanduser().resolve() for p in inputs]
+    if not paths or destination in paths:
+        raise ValueError("provide input evidence separate from the output report")
+    if destination.exists():
+        # Retire the previous report before launch. A failed or interrupted run
+        # must not accidentally leave a usable PASS at the chosen output path.
+        previous = json.loads(destination.read_text(encoding="utf-8-sig"))
+        if not isinstance(previous, dict) or previous.get("schema") != gametest_report.SCHEMA:
+            raise ValueError("output already exists and is not a GameTest report")
+        previous["status"] = "FAIL"
+        previous.pop("execution", None)
+        previous["content_sha256"] = gametest_report.content_hash(previous)
+        gametest_report._save(previous, destination)
+    before = gametest_report.snapshot_inputs(paths)
     try:
         completed = subprocess.run(command, cwd=cwd, check=False)
         command_code = completed.returncode
@@ -42,12 +60,16 @@ def run_gametest(
     report = None
     report_error = command_error
     try:
-        report = gametest_report.write_report(inputs, output)
+        report = gametest_report.write_run_report(
+            paths, destination, command=command, returncode=command_code, before=before
+        )
+        if not report["execution"]["fresh"] and not report_error:
+            report_error = "stale GameTest evidence: use new output files for every run"
     except (gametest_report.GameTestReportError, OSError) as ex:
         report_error = str(ex)
 
     result = {
-        "command": command,
+        "command_sha256": report["execution"]["command_sha256"] if report else None,
         "command_returncode": command_code,
         "report": str(Path(output).expanduser().resolve()),
         "report_status": report["status"] if report else None,
@@ -60,8 +82,8 @@ def run_gametest(
         return command_code, report, report_error
     if report is None:
         return 2, report, report_error
-    if report["status"] == "FAIL":
-        return 1, report, None
+    if report["status"] != "PASS" or report["summary"]["skipped"]:
+        return 1, report, report_error
     return 0, report, None
 
 
@@ -82,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return run_gametest(args.inputs, args.output, args.command, cwd=args.cwd)[0]
-    except ValueError as ex:
+    except (ValueError, OSError) as ex:
         parser.error(str(ex))
     return 2
 

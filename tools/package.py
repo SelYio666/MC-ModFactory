@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 from core.toolchain import wrapper_files
 from core.schema import require
 
-NAME = 'MC-ModFactory-2.3.0-beta.1'
+NAME = 'MC-ModFactory-2.4.0-rc.1'
 FILES = ROOT/'tools'/'release-files.txt'
 
 
@@ -51,6 +51,9 @@ def collect():
              'core/ai_gear.py','core/ai_motion.py','core/ai_roles.py',
              'core/ai_inputs.py','core/ai_studio.py','core/ai_logs.py',
              'core/recovery.py','core/preflight.py','ui/home.js','ui/home.css','tests/test_recovery.py','tests/test_beta.py',
+             'PRODUCTION.md','toolchain/LICENSE','ui/production.js','ui/production.css','core/production.py',
+             'toolchain/tools/pmx_reader.py','toolchain/tools/vmd_reader.py','toolchain/tools/toolchain_plan.py',
+             'toolchain/tools/gametest_report.py','toolchain/tools/export_pack.py','tests/test_production.py',
              'core/foreman.py','ui/ai.js','ui/ai.css',
              'tests/test_ai_inputs.py','tests/test_ai_studio.py','projects/pinegrove/project.json',
              'AI.md',

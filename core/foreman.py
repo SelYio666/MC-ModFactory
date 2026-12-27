@@ -71,8 +71,9 @@ class Foreman:
                 '工单来源与本次请求不一致')
         status=result.get('status')
         if status=='running':return None
-        try:cwd.rmdir()
-        except OSError:pass
+        if cwd.parent == Path(tempfile.gettempdir()).resolve() and cwd.name.startswith("mc-factory-ai-"):
+            try:cwd.rmdir()
+            except OSError:pass
         if status!='done':
             tip={'doubao_work':'检查 Agent2API 3065 和账号','dsh_codearts':'检查码道本地中继与登录',
                  'kiro':'检查 Kiro Crew 桌面端和登录','codex':'检查 Codex 账号和可用模型'}.get(agent,'请检查登录、网络和额度')

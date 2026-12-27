@@ -2,6 +2,7 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const main=$('#main'), modal=$('#modal'), pop=$('#pop'), side=$('aside');
 const paths={
+ flow:'M3 3h6v6H3zM15 15h6v6h-6zM15 3h6v6h-6zM9 6h6M12 6v12h3',
  hero:'M12 2 5 5v8l7 4 7-4V5zM5 5l7 4 7-4M12 9v8M4 22v-3l4-2m12 5v-3l-4-2',
  sword:'M4 20 16 8m-5 9-5-5M9 9l6-6 6-1-1 6-9 9-4-4zM3 18l3 3',
  armor:'M4 4l5-2c0 5 6 5 6 0l5 2 2 6-5 2v9H7v-9l-5-2z',
@@ -41,7 +42,7 @@ const clone=v=>structuredClone(v), str=v=>JSON.stringify(v,null,2);
 const btn=(act,text,icon='',cls='',attrs='')=>`<button type="button" data-act="${act}" class="${cls}" ${attrs}>${icon?ic(icon):''}${text}</button>`;
 const bare=(act,icon,label)=>btn(act,'',icon,'plain',`title="${label}" aria-label="${label}"`);
 const sprite=(src,alt='')=>src?`<img src="${esc(src)}" alt="${esc(alt)}">`:ic('cube');
-const kinds={home:'项目首页',characters:'角色',weapons:'武器',armor:'护甲',mobs:'生物',items:'物品',blocks:'方块',recipes:'配方',settings:'项目设置',history:'构建记录'};
+const kinds={production:'多 AI 生产中心',home:'项目首页',characters:'角色',weapons:'武器',armor:'护甲',mobs:'生物',items:'物品',blocks:'方块',recipes:'配方',settings:'项目设置',history:'构建记录'};
 const types={shaped:'有序合成',shapeless:'无序合成',smelting:'熔炉',blasting:'高炉',smoking:'烟熏炉',campfire_cooking:'营火'};
 const modes={build:'构建 JAR',generate:'生成源码',test:'构建并测试'};
 const symbols={characters:'hero',weapons:'sword',armor:'armor',mobs:'mob',items:'gem',blocks:'cube',recipes:'grid',food:'food',settings:'settings',history:'history'};
@@ -120,7 +121,7 @@ async function load(id){
 function select(g,i=-1,newDraft=null,tab='edit'){
  if(g==='characters')resetHero();
  airTrack=false;branchIndex=-1;special='ultimate';kind=g;index=i;view=tab;zoom=10;textureEdit=undefined;dirty=false;
- if(g==='history'||g==='home')draft={};
+ if(g==='history'||g==='home'||g==='production')draft={};
  else if(g==='settings')draft={name:P.name,en:P.en||'',version:P.version,license:P.license||'All Rights Reserved'};
  else draft=clone(newDraft||P[g][i]);
  closed.delete(g);tree();side.classList.remove('show');main.scrollTop=0;
@@ -220,6 +221,8 @@ function draw(){
  unmountRig?.();
  $('#crumb').innerHTML=`<span class="ell">${esc(P.name)}</span>${ic('right')}<b>${kinds[kind]}</b>`;
  $('#home').setAttribute('aria-current',kind==='home'?'page':'false');
+ $('#factory').setAttribute('aria-current',kind==='production'?'page':'false');
+ if(kind==='production'){productionView().catch(error);return}
  if(kind==='home'){homeView();return}
  if(kind==='history'){main.innerHTML='<p>正在读取构建记录…</p>';historyView().catch(error);return}
  if(kind==='characters'){heroView();return}
@@ -335,6 +338,7 @@ function chooseColor(c){
 }
 async function click(el){
  const {act,group,i,value,run}=el.dataset;
+ if(act.startsWith('prod_'))return productionAction(act,el);
  switch(act){
   case 'ai':ensureSaved();await openAIStudio(({weapons:'weapon',mobs:'mob',history:'diagnose'})[kind]||'character');break;
   case 'aiLog':ensureSaved();await openAIStudio('diagnose',await api('ai_log',{run}));break;
@@ -365,7 +369,7 @@ async function click(el){
   case 'pick':if(guard())select(group,+i);break;
   case 'backups':ensureSaved();await backupView();break;
   case 'restore':ensureSaved();await restoreView(el);break;
-  case 'home':case 'settings':case 'history':if(guard())select(act);break;
+  case 'production':case 'home':case 'settings':case 'history':if(guard())select(act);break;
   case 'geckoExport':saveObject(await api('gecko',{model:draft.model}),(draft.id||'entity')+'.animation.json');break;
   case 'newCombo':case 'singleCombo':case 'removeCombo':case 'exportCombo':case 'importCombo':await comboAction(act);break;
   case 'loadModel':case 'exportModel':case 'removeModel':case 'sampleModel':case 'blankModel':await modelAction(act);break;
@@ -419,7 +423,7 @@ async function click(el){
   case 'doctor':case 'env':await overview();if(kind==='home')homeView();envDialog();break;
   case 'online':await build('test',true);break;
   case 'verify':{
-   const r=await api('verify',{run});dialog('构建文件校验通过',`<p>${esc(r.jar||'源码快照')}</p><pre>${esc(r.sha256||r.plan)}</pre>`);break;
+   const r=await api('verify',{run});dialog('构建文件校验通过',`<p>${esc(r.jar||'源码快照')}</p>${r.receipt?'<p>已复核 GameTest 原始日志、技术验收回执与 JAR 摘要。</p>':''}<pre>${esc(r.sha256||r.plan)}</pre>`);break;
   }
   case 'err':{
    const r=(await api('history')).find(a=>a.run===run);

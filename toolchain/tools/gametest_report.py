@@ -6,8 +6,10 @@ import datetime as dt
 import hashlib
 import json
 import math
+import os
 import re
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Iterable
@@ -15,6 +17,9 @@ from typing import Any, Iterable
 SCHEMA = "mc-factory.gametest-report.v1"
 _STATUS = {"pass": "PASS", "passed": "PASS", "success": "PASS", "successful": "PASS", "ok": "PASS", "true": "PASS", "fail": "FAIL", "failed": "FAIL", "failure": "FAIL", "error": "FAIL", "errored": "FAIL", "false": "FAIL", "skip": "SKIP", "skipped": "SKIP", "ignored": "SKIP", "pending": "SKIP"}
 _MARKER_RE = re.compile(r"\[GameTest\]\s+(?P<status>PASS|FAIL|SKIP)\s+(?P<body>.+?)\s*$", re.IGNORECASE)
+_SERVER_PREFIX = r"(?:^\s*|\[[a-z0-9._/]*GameTestServer/?\]:\s*)"
+_PASSED = re.compile(_SERVER_PREFIX + r"All (\d+) required tests passed(?:\s*:\))?\s*$", re.I)
+_FAILED = re.compile(_SERVER_PREFIX + r"(\d+) (required|optional) tests failed(?:\s*:\()?\s*$", re.I)
 _DURATION_RE = re.compile(r"(?:^|\s)duration\s*=\s*(?P<value>\d+(?:\.\d+)?)\s*ms\b", re.IGNORECASE)
 _REASON_RE = re.compile(r"(?:^|\s)(?:reason|message|error)\s*=\s*(?P<value>.+?)\s*$", re.IGNORECASE)
 
@@ -91,15 +96,19 @@ def _test(name: Any, status: Any, *, source: str, duration_ms: int | None = None
 
 
 def _json_records(value: Any) -> list[dict[str, Any]]:
-    if isinstance(value, list):
-        return [item for item in value if isinstance(item, dict)]
-    if not isinstance(value, dict):
-        return []
-    for key in ("tests", "results", "testResults", "test_results", "cases"):
-        candidate = value.get(key)
-        if isinstance(candidate, list):
-            return [item for item in candidate if isinstance(item, dict)]
-    return []
+    records = value
+    if isinstance(value, dict):
+        records = next((value[k] for k in ("tests", "results", "testResults", "test_results", "cases")
+                        if isinstance(value.get(k), list)), [])
+    if not isinstance(records, list) or not all(isinstance(row, dict) for row in records):
+        raise GameTestReportError("expected a JSON array of test records")
+    return records
+
+
+def _check_totals(summary, expected: dict[str, int]) -> None:
+    for key, number in expected.items():
+        if key in summary and str(summary[key]) != str(number):
+            raise GameTestReportError(f"inconsistent {key} count in test report")
 
 
 def _parse_json(path: Path) -> list[dict[str, Any]]:
@@ -107,11 +116,14 @@ def _parse_json(path: Path) -> list[dict[str, Any]]:
         value = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeError, json.JSONDecodeError) as ex:
         raise GameTestReportError(f"cannot read JSON report {path}: {ex}") from ex
+    if isinstance(value, dict) and value.get("schema") == SCHEMA:
+        raise GameTestReportError("provide original evidence, not a normalized GameTest report")
     records = _json_records(value)
     tests = []
     for record in records:
         name = record.get("name") or record.get("test") or record.get("id") or record.get("displayName")
-        raw_status = record.get("status") or record.get("result") or record.get("outcome")
+        raw_status = next((record[k] for k in ("status", "result", "outcome")
+                           if record.get(k) is not None), None)
         if raw_status is None:
             for key in ("passed", "success", "ok"):
                 if key in record:
@@ -123,6 +135,17 @@ def _parse_json(path: Path) -> list[dict[str, Any]]:
         if duration is None:
             duration = record.get("duration")
         tests.append(_test(name, raw_status, source=str(path), duration_ms=_duration_ms(duration), message=record.get("message") or record.get("error") or record.get("reason")))
+    if isinstance(value, dict):
+        if "status" in value and _status(value["status"]) != "PASS" and all(
+                item["status"] == "PASS" for item in tests):
+            raise GameTestReportError("JSON status contradicts passing tests")
+        if isinstance(value.get("summary"), dict):
+            _check_totals(value["summary"], {
+                "total": len(tests),
+                "passed": sum(t["status"] == "PASS" for t in tests),
+                "failed": sum(t["status"] == "FAIL" for t in tests),
+                "skipped": sum(t["status"] == "SKIP" for t in tests),
+            })
     return tests
 
 
@@ -131,6 +154,13 @@ def _parse_junit(path: Path) -> list[dict[str, Any]]:
         root = ET.parse(path).getroot()
     except (OSError, ET.ParseError) as ex:
         raise GameTestReportError(f"cannot read JUnit XML report {path}: {ex}") from ex
+    for suite in root.iter():
+        if suite.tag.rsplit("}", 1)[-1] in {"testsuite", "testsuites"}:
+            tags = [el.tag.rsplit("}", 1)[-1] for el in suite.iter()]
+            _check_totals(suite.attrib, {"tests": tags.count("testcase"),
+                                       "errors": tags.count("error"),
+                                       "failures": tags.count("failure"),
+                                       "skipped": tags.count("skipped")})
     cases = [element for element in root.iter() if element.tag.rsplit("}", 1)[-1] == "testcase"]
     tests = []
     for case in cases:
@@ -161,7 +191,22 @@ def _parse_log(path: Path) -> list[dict[str, Any]]:
     except OSError as ex:
         raise GameTestReportError(f"cannot read log {path}: {ex}") from ex
     tests = []
+    totals = []
+    failed_build = None
     for line in lines:
+        # The vanilla 1.21.1 server only names failures. Keep the summary as
+        # one suite record rather than inventing names for individual tests.
+        passed = _PASSED.search(line)
+        failed = _FAILED.search(line)
+        if passed:
+            totals.append(int(passed.group(1)))
+            continue
+        if line.startswith("BUILD FAILED"):
+            failed_build = line
+            continue
+        if failed:
+            tests.append(_test("NeoForge GameTest", "FAIL", source=str(path), message=line))
+            continue
         marker = _MARKER_RE.search(line)
         if not marker:
             continue
@@ -183,6 +228,14 @@ def _parse_log(path: Path) -> list[dict[str, Any]]:
             else:
                 message = None
         tests.append(_test(name, status, source=str(path), duration_ms=duration, message=message))
+    if failed_build and not any(t["status"] == "FAIL" for t in tests):
+        tests.append(_test("Gradle", "FAIL", source=str(path), message=failed_build))
+    if totals:
+        if len(totals) != 1 or not totals[0]:
+            raise GameTestReportError("ambiguous or empty GameTest server result")
+        if not tests:
+            tests.append(_test("NeoForge GameTest", "PASS", source=str(path),
+                               message=f"All {totals[0]} required tests passed"))
     return tests
 
 
@@ -203,16 +256,28 @@ def _parse_source(path: Path) -> tuple[str, list[dict[str, Any]]]:
     return format_name, parser(path)
 
 
-def build_report(paths: Iterable[str | Path]) -> dict[str, Any]:
+def _label(path: Path, base: Path | None) -> str:
+    return path.relative_to(base).as_posix() if base and path.is_relative_to(base) else str(path)
+
+
+def build_report(paths: Iterable[str | Path], *, base: Path | None = None) -> dict[str, Any]:
     source_paths = [Path(path).expanduser().resolve() for path in paths]
     if not source_paths:
         raise GameTestReportError("no input sources")
     tests: list[dict[str, Any]] = []
     sources: list[dict[str, Any]] = []
     for path in source_paths:
+        if not path.is_file():
+            raise GameTestReportError(f"source is missing: {path}")
+        digest = _sha256(path)
         format_name, parsed = _parse_source(path)
+        if digest != _sha256(path):
+            raise GameTestReportError(f"source changed during read: {path}")
+        label = _label(path, base)
+        for record in parsed:
+            record["source"] = label
         tests.extend(parsed)
-        sources.append({"path": str(path), "format": format_name, "sha256": _sha256(path), "tests": len(parsed)})
+        sources.append({"path": label, "format": format_name, "sha256": digest, "tests": len(parsed)})
     if not tests:
         raise GameTestReportError("no test results found in input sources")
     summary = {
@@ -239,12 +304,108 @@ def build_report(paths: Iterable[str | Path]) -> dict[str, Any]:
     return report
 
 
-def write_report(paths: Iterable[str | Path], output: str | Path) -> dict[str, Any]:
-    report = build_report(paths)
-    destination = Path(output).expanduser().resolve()
+def _save(report: dict[str, Any], destination: Path) -> dict[str, Any]:
     destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as tmp:
+        temp = Path(tmp.name)
+        try:
+            tmp.write((json.dumps(report, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+        except BaseException:
+            tmp.close()
+            temp.unlink(missing_ok=True)
+            raise
+    try:
+        os.replace(temp, destination)
+    finally:
+        temp.unlink(missing_ok=True)
     return report
+
+
+def write_report(paths: Iterable[str | Path], output: str | Path) -> dict[str, Any]:
+    """Import existing evidence for inspection. No execution proof is implied."""
+    destination = Path(output).expanduser().resolve()
+    paths = [Path(p).expanduser().resolve() for p in paths]
+    if destination in paths:
+        raise GameTestReportError("GameTest report cannot overwrite input evidence")
+    return _save(build_report(paths, base=destination.parent), destination)
+
+
+def snapshot_inputs(paths: Iterable[str | Path]) -> dict[Path, tuple[int, str] | None]:
+    """Capture input content before launch. Touching an old log is not a new run."""
+    result = {}
+    for name in paths:
+        path = Path(name).expanduser().resolve()
+        result[path] = (path.stat().st_size, _sha256(path)) if path.exists() else None
+    return result
+
+
+def _fresh(path: Path, previous: tuple[int, str] | None) -> bool:
+    if not previous or previous[0] == 0:
+        return True
+    # Reject append-only logs: their old prefix can contain a previous PASS.
+    size, old = previous
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        while size:
+            chunk = f.read(min(size, 1 << 20))
+            if not chunk:
+                return True
+            digest.update(chunk)
+            size -= len(chunk)
+    return digest.hexdigest() != old
+
+
+def write_run_report(paths: Iterable[str | Path], output: str | Path, *, command,
+                     returncode: int, before: dict[Path, tuple[int, str] | None]) -> dict[str, Any]:
+    paths = [Path(p).expanduser().resolve() for p in paths]
+    destination = Path(output).expanduser().resolve()
+    if not command or type(returncode) is not int or set(paths) != set(before) or destination in paths:
+        raise GameTestReportError("invalid GameTest command, source snapshot or output")
+    report = build_report(paths, base=destination.parent)
+    fresh = all(_fresh(p, before[p]) for p in paths)
+    report["execution"] = {
+        "command_sha256": hashlib.sha256(_canonical({"argv": list(map(str, command))})).hexdigest(),
+        "returncode": returncode,
+        "fresh": fresh,
+    }
+    if (returncode != 0 or not fresh or not all(x["tests"] for x in report["sources"])
+            or (report["summary"]["passed"] and report["summary"]["skipped"])):
+        report["status"] = "FAIL"
+    report["content_sha256"] = content_hash(report)
+    return _save(report, destination)
+
+
+def verify_pass(path: str | Path) -> dict[str, Any]:
+    """Replay original evidence. A status field or an imported log is insufficient."""
+    path = Path(path).expanduser().resolve()
+    try:
+        report = json.loads(path.read_text(encoding="utf-8-sig"))
+        if not isinstance(report, dict) or report.get("status") != "PASS":
+            raise GameTestReportError("GameTest report status must be PASS")
+        if report.get("content_sha256") != content_hash(report):
+            raise GameTestReportError("GameTest report content hash mismatch")
+        run = report.get("execution")
+        if (not isinstance(run, dict) or set(run) != {"command_sha256", "returncode", "fresh"}
+                or run.get("fresh") is not True
+                or type(run.get("returncode")) is not int or run["returncode"] != 0
+                or not re.fullmatch("[0-9a-f]{64}", run.get("command_sha256", ""))):
+            raise GameTestReportError("fresh GameTest evidence and a successful command are required")
+        generated = dt.datetime.fromisoformat(report["generated_at"])
+        if generated.tzinfo is None:
+            raise GameTestReportError("invalid GameTest timestamp")
+        files = [path.parent / entry["path"] for entry in report["sources"]]
+        replay = build_report(files, base=path.parent)
+        if (replay["status"] != "PASS" or replay["summary"]["skipped"]
+                or not all(s["tests"] for s in replay["sources"])):
+            raise GameTestReportError("all GameTest inputs must pass without skips")
+        replay.update(generated_at=report["generated_at"], execution=run)
+        if content_hash(replay) != report["content_sha256"]:
+            raise GameTestReportError("GameTest evidence changed or summary does not match")
+        return report
+    except GameTestReportError:
+        raise
+    except (OSError, TypeError, KeyError, ValueError) as ex:
+        raise GameTestReportError(f"invalid GameTest evidence: {ex}") from ex
 
 
 def main(argv: list[str] | None = None) -> int:

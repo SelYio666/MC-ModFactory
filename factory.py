@@ -179,7 +179,7 @@ def desktop(path,edit=False):
 def menu():
     while True:
         try:
-            print('\nMC-ModFactory V2.3 Beta     Minecraft 1.21.1  /  NeoForge 21.1.268')
+            print('\nMC-ModFactory V2.4 RC     Minecraft 1.21.1  /  NeoForge 21.1.268')
             names = projects()
             print('项目  ' + '   '.join(names))
             print('1 新建项目   2 添加内容   3 编辑配置   4 检查项目   5 生成源码')
@@ -212,7 +212,7 @@ def menu():
 
 
 def main():
-    ap = argparse.ArgumentParser(description='MC-ModFactory V2.3 Beta · NeoForge 1.21.1')
+    ap = argparse.ArgumentParser(description='MC-ModFactory V2.4 RC · NeoForge 1.21.1')
     sub = ap.add_subparsers(dest='cmd')
     sub.add_parser('menu',help='中文菜单')
     sub.add_parser('doctor',help='检查环境')

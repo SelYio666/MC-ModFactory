@@ -1,4 +1,4 @@
-# MC-ModFactory 2.3.0-beta.1
+# MC-ModFactory 2.4.0-rc.1
 
 [简体中文](README.md) · [Contributing](CONTRIBUTING.md) · [Notices](THIRD_PARTY.md)
 
@@ -6,7 +6,10 @@
 
 Turn a JSON definition into a Java project for Minecraft Java 1.21.1 and NeoForge 21.1.268. The generator creates items, food, solid blocks, recipes, textures, translations and a creative tab. A headless GameTest checks registration and recipe output IDs and counts. Menus and most messages are in Chinese.
 
-## Version 2.3 Beta
+## Version 2.4 RC
+
+Open 多 AI 生产中心 to plan a batch. Preview each wave, collect results and review the combined drafts before saving. Two independent Foreman endpoints are needed for creation and review. The local PMX/VMD inventory and GameTest verification also work without an AI account. See the [production guide](PRODUCTION.md).
+
 
 The project home page links to the resource editors, preflight checks, recent builds and configuration history. Open 发布前检查 before building. The generator checks local item and block sprite paths against the 1.21.1 atlas directories. 恢复配置 lists up to 40 backups and restores project.json only. External PNG files, plugins and build outputs stay in place. Copy the entire project before migrating.
 

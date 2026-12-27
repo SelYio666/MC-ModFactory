@@ -8,6 +8,16 @@
   "required": ["schema", "generated_at", "status", "summary", "sources", "tests", "content_sha256"],
   "properties": {
     "schema": {"const": "mc-factory.gametest-report.v1"},
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command_sha256", "returncode", "fresh"],
+      "properties": {
+        "command_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "returncode": {"type": "integer"},
+        "fresh": {"type": "boolean"}
+      }
+    },
     "generated_at": {"type": "string", "format": "date-time"},
     "status": {"enum": ["PASS", "FAIL", "SKIP"]},
     "summary": {

@@ -8,7 +8,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from core.studio import Studio, ROOT, pretty, require
 
 WEB = ROOT/'ui'
-PAGES = {'/home.js':('home.js','text/javascript'), '/home.css':('home.css','text/css'),
+PAGES = {'/production.js':('production.js','text/javascript'), '/production.css':('production.css','text/css'),
+         '/home.js':('home.js','text/javascript'), '/home.css':('home.css','text/css'),
          '/ai.js':('ai.js','text/javascript'), '/ai.css':('ai.css','text/css'), '/relay.js':('relay.js','text/javascript'), '/hero.css':('hero.css','text/css'), '/hero.js':('hero.js','text/javascript'), '/actions.js':('actions.js','text/javascript'), '/arts.css':('arts.css','text/css'), '/arts.js':('arts.js','text/javascript'), '/combat.js':('combat.js','text/javascript'), '/studio.js':('studio.js','text/javascript'), '/viewport.js':('viewport.js','text/javascript'),
          '/studio.css':('studio.css','text/css'), '/': ('index.html','text/html'), '/gear.js':('gear.js','text/javascript'), '/app.js':('app.js','text/javascript'),
          '/style.css':('style.css','text/css'),'/logo.svg':('logo.svg','image/svg+xml')}
@@ -76,7 +77,7 @@ if __name__=='__main__':
     args = ap.parse_args()
     with server(args.port) as http:
         url = 'http://'+http.host+'/'
-        print('MC-ModFactory V2.3 Beta   '+url+'\n请保留此窗口，退出请在工作台中点击电源按钮或按 Ctrl+C。',flush=True)
+        print('MC-ModFactory V2.4 RC   '+url+'\n请保留此窗口，退出请在工作台中点击电源按钮或按 Ctrl+C。',flush=True)
         if not args.no_browser:
             webbrowser.open(url)
         try:

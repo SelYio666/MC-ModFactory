@@ -12,6 +12,11 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker
 
+if __package__:
+    from . import gametest_report
+else:
+    import gametest_report
+
 SCHEMA = "mc-factory.release-receipt.v1"
 JOB_RE = re.compile(r"job-[a-z0-9]+-[a-z0-9]+")
 SCHEMA_PATH = Path(__file__).resolve().parents[1] / "docs" / "release_receipt.schema.json"
@@ -84,12 +89,10 @@ def _read_json(path: Path) -> dict:
 
 
 def _require_gamecheck_pass(path: Path) -> None:
-    report = _read_json(path)
-    if report.get("status") != "PASS":
-        raise ReceiptError(
-            "GameTest report status must be PASS when "
-            f"--require-gamecheck-pass is used: {report.get('status')!r}"
-        )
+    try:
+        gametest_report.verify_pass(path)
+    except gametest_report.GameTestReportError as ex:
+        raise ReceiptError(str(ex)) from ex
 
 
 def _accepted_answers(batch: Path) -> list[dict]:
@@ -149,6 +152,15 @@ def create_receipt(batch: Path, output: Path, *, export_dir: Path | None = None,
             receipt["asset_manifest"] = _artifact(Path(assets["manifest"]), "asset_manifest")
     if gamecheck is not None:
         receipt["gamecheck"] = _artifact(Path(gamecheck), "gamecheck")
+    if require_gamecheck_pass:
+        receipt["require_gamecheck_pass"] = True
+    # Store paths under this output folder relative to the receipt itself.
+    if batch.is_relative_to(output.parent):
+        receipt["batch"] = batch.relative_to(output.parent).as_posix()
+    for artifact in _artifacts(receipt):
+        path = Path(artifact["path"])
+        if path.is_relative_to(output.parent):
+            artifact["path"] = path.relative_to(output.parent).as_posix()
     receipt["content_sha256"] = content_hash(receipt)
     _validate_schema(receipt)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -197,11 +209,16 @@ def _artifacts(data: dict):
 
 def replay_receipt(path: Path) -> dict:
     data = _load_receipt(Path(path))
+    base = Path(path).resolve().parent
+    if data.get("require_gamecheck_pass"):
+        if "gamecheck" not in data:
+            raise ReceiptError("strict release receipt has no GameTest evidence")
+        _require_gamecheck_pass(base / data["gamecheck"]["path"])
     checked = 0
     for artifact in _artifacts(data):
         if not isinstance(artifact, dict) or not isinstance(artifact.get("path"), str):
             raise ReceiptError("receipt contains an invalid artifact")
-        file = Path(artifact["path"])
+        file = base / artifact["path"]
         if not file.is_file():
             raise ReceiptError(f"artifact is missing: {file}")
         actual = sha256_file(file)

@@ -70,7 +70,7 @@ gradle runGameTestServer
 gradle build
 ```
 
-The default versions are Minecraft 1.21.1, NeoForge 21.1.268, ModDevGradle 2.0.151, Parchment mappings 2024.11.17, and Java 21. Pass the version options when a project needs a different compatible set. The generated project deliberately omits the Gradle wrapper binary. Run `gradle wrapper` inside the generated project when you want to pin a wrapper distribution.
+The default versions are Minecraft 1.21.1, NeoForge 21.1.268, ModDevGradle 2.0.150 and Java 21. Parchment is optional via --parchment-version. Pass the version options when a project needs a different compatible set. The generated project deliberately omits the Gradle wrapper binary. Run `gradle wrapper` inside the generated project when you want to pin a wrapper distribution.
 
 ## GameTest evidence
 
@@ -95,7 +95,7 @@ python -B -X utf8 tools\release_receipt.py create `
   --require-gamecheck-pass
 ```
 
-A failed test makes the report command exit with code `1`, so it can be used as a CI gate. The `run_gametest.py` wrapper executes the command with an argument list, then reads the configured evidence files and writes the normalized report. A failed external command still gets a report attempt, and its non-zero exit code is preserved. A report containing only skipped tests has status `SKIP` and exits successfully for workflows that allow an unavailable optional suite. The portable report format is described in [`gametest_report.schema.json`](gametest_report.schema.json).
+A failed test makes the report command exit with code `1`, so it can be used as a CI gate. The `run_gametest.py` wrapper executes the command with an argument list, then reads the configured evidence files and writes the normalized report. A failed external command still gets a report attempt, and its non-zero exit code is preserved. Only the inspection command accepts a skipped suite. Strict verification requires fresh input, a successful captured command, no skipped tests and a replay against the original files. Keep each run in its own directory. Use the generated run/logs/latest.log or a fresh report from the task. Real GameTestServer summaries are supported. The portable report format is described in [`gametest_report.schema.json`](gametest_report.schema.json).
 
 ## Release receipts
 
