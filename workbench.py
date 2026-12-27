@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from core.studio import Studio, ROOT, pretty, require
 
 WEB = ROOT/'ui'
-PAGES = {'/mesh.js':('mesh.js','text/javascript'), '/mesh.css':('mesh.css','text/css'), '/production.js':('production.js','text/javascript'), '/production.css':('production.css','text/css'),
+PAGES = {'/physics.js':('physics.js','text/javascript'), '/mesh.js':('mesh.js','text/javascript'), '/mesh.css':('mesh.css','text/css'), '/production.js':('production.js','text/javascript'), '/production.css':('production.css','text/css'),
          '/home.js':('home.js','text/javascript'), '/home.css':('home.css','text/css'),
          '/ai.js':('ai.js','text/javascript'), '/ai.css':('ai.css','text/css'), '/relay.js':('relay.js','text/javascript'), '/hero.css':('hero.css','text/css'), '/hero.js':('hero.js','text/javascript'), '/actions.js':('actions.js','text/javascript'), '/arts.css':('arts.css','text/css'), '/arts.js':('arts.js','text/javascript'), '/combat.js':('combat.js','text/javascript'), '/studio.js':('studio.js','text/javascript'), '/viewport.js':('viewport.js','text/javascript'),
          '/studio.css':('studio.css','text/css'), '/': ('index.html','text/html'), '/gear.js':('gear.js','text/javascript'), '/app.js':('app.js','text/javascript'),
@@ -56,9 +56,19 @@ class Handler(BaseHTTPRequestHandler):
                 require(self.server.studio.status().get('state')!='running','请先等待构建完成')
                 result = True
                 threading.Thread(target=self.server.shutdown,daemon=True).start()
+            elif q['action']=='physics_frame':
+                require(size <= 2*1024*1024, '物理预览帧过大')
+                result = self.server.live.frame(q)
+            elif q['action']=='physics_release':
+                self.server.live.release(q.get('session'))
+                result = True
             else:
                 result = self.server.studio.dispatch(q)
-            if converting:
+            if converting and 'view' in result['report']:
+                view = result['report']['view']
+                if view['simulation'] and view['simulation']['engine']=='bullet':
+                    view['session'] = self.server.live.register(view['simulation'])
+            if converting or q['action']=='physics_frame':
                 from core.mesh import encoded
                 raw = encoded(dict(value=result))
             else:
@@ -68,11 +78,20 @@ class Handler(BaseHTTPRequestHandler):
         self.respond(200,raw)
 
 
+class LocalServer(ThreadingHTTPServer):
+    def server_close(self):
+        if hasattr(self, 'live'):
+            self.live.close()
+        super().server_close()
+
+
 def server(port=0,root=ROOT):
-    http = ThreadingHTTPServer(('127.0.0.1',port),Handler)
+    from core.live_preview import PreviewPool
+    http = LocalServer(('127.0.0.1',port),Handler)
     http.host = f'127.0.0.1:{http.server_port}'
     http.key = secrets.token_hex(32)
     http.studio = Studio(root)
+    http.live = PreviewPool()
     return http
 
 
@@ -83,7 +102,7 @@ if __name__=='__main__':
     args = ap.parse_args()
     with server(args.port) as http:
         url = 'http://'+http.host+'/'
-        print('MC-ModFactory V2.7   '+url+'\n请保留此窗口，退出请在工作台中点击电源按钮或按 Ctrl+C。',flush=True)
+        print('MC-ModFactory V2.8   '+url+'\n请保留此窗口，退出请在工作台中点击电源按钮或按 Ctrl+C。',flush=True)
         if not args.no_browser:
             webbrowser.open(url)
         try:

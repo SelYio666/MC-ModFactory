@@ -42,6 +42,9 @@ struct Scene {
     std::vector<btTypedConstraint*> joints;
     std::vector<std::unique_ptr<Fabric>> fabrics;
     btRigidBody fixed{0,nullptr,nullptr};
+    std::vector<btTransform> starts,goals,before;
+    std::vector<sweep::Collider> objects;
+    std::vector<sweep::Bounds> groundBoxes;
     int ticks=0;
     explicit Scene(int iterations) {
         world.setGravity(btVector3(0,-9.80665f,0));
@@ -133,6 +136,7 @@ API int mf_terrain(Scene* s,const float* boxes,int count) try {
     for(auto& f:s->fabrics)f->body->m_rcontacts.resize(0);
     s->world.getWorldInfo().m_sparsesdf.Reset();
     s->remove(s->ground);
+    s->groundBoxes.clear();
     for(int i=0;i<count;i++) {
         auto lo=vec(boxes+6*i),hi=vec(boxes+6*i+3);
         auto half=(hi-lo)*.5f;
@@ -143,7 +147,12 @@ API int mf_terrain(Scene* s,const float* boxes,int count) try {
         b->setFriction(.72f);b->setUserIndex(-2);
         s->world.addRigidBody(b.get(),LAND,0xffff);
         s->ground.push_back(b.release());shape.release();
+        s->groundBoxes.emplace_back(lo,hi);
     }
+    std::sort(s->groundBoxes.begin(),s->groundBoxes.end(),[](const auto& a,const auto& b){
+        return a.lo.y()<b.lo.y();
+    });
+    for(auto& f:s->fabrics)f->recoverSupport(s->groundBoxes);
     return 1;
 }catch(...){return 0;}
 
@@ -151,12 +160,25 @@ API int mf_fabric(Scene* s,const float* d,int length) try {
     if(!s||s->fabrics.size()>=64||length<1||length>300000||!valid(d,length))return -1;
     int i=int(s->fabrics.size());
     s->fabrics.emplace_back(std::make_unique<Fabric>(s->world,s->bodies,d,length));
+    s->fabrics.back()->recoverSupport(s->groundBoxes);
     return i;
 }catch(...){return -1;}
 
 API int mf_pin(Scene* s,int i,const float* points,int n) try {
     if(!s||i<0||i>=int(s->fabrics.size())||s->fabrics[i]->size()!=n||!valid(points,n*3))return 0;
-    s->fabrics[i]->pin(points);
+    auto& fabric=*s->fabrics[i];
+    fabric.pin(points);
+    // The new skinned pose may arrive a frame later than the terrain. Restore
+    // the shape instead of leaving a collapsed row of coincident scarf nodes.
+    if(fabric.raised) {
+        for(int j=0;j<n;++j)fabric.previous[j]=fabric.body->m_nodes[j].m_x;
+        fabric.recoverSupport(s->groundBoxes);
+        fabric.raised=false;
+    }
+    s->objects.clear();
+    for(auto* b:s->ground)s->objects.emplace_back(b,b->getWorldTransform());
+    for(auto* b:s->bodies)s->objects.emplace_back(b,b->getWorldTransform());
+    s->fabrics[i]->protect(s->objects);
     return 1;
 }catch(...){return 0;}
 
@@ -179,13 +201,19 @@ API int mf_reset(Scene* s,const float* poses,int count) try {
 
 API int mf_step(Scene* s,float* poses,int count,const float* impulses,int n) try {
     if(!s||int(s->bodies.size())!=count||n<0||n>60000||!valid(poses,count*7)||!valid(impulses,n*8))return -1;
-    for(int i=0;i<count;i++){
-        auto* b=s->bodies[i];auto t=transform(poses+7*i);
-        if(s->modes[i]==0)b->setWorldTransform(t);
-        if(s->modes[i]==2){
-            t.setRotation(b->getOrientation());
-            b->setCenterOfMassTransform(t);
-            b->setLinearVelocity(btVector3(0,0,0));
+    s->starts.resize(count);s->goals.resize(count);
+    int passes=1;
+    bool animated=false;
+    for(int i=0;i<count;i++) {
+        auto* b=s->bodies[i];
+        s->starts[i]=b->getWorldTransform();
+        s->goals[i]=transform(poses+7*i);
+        if(s->modes[i]!=1) {
+            const auto delta=s->goals[i].getOrigin()-s->starts[i].getOrigin();
+            if(delta.length2()>.0004f)animated=true;
+            if(delta.length2()>.12f*.12f)passes=4;
+            if(s->modes[i]==0 && btFabs(s->goals[i].getRotation().dot(s->starts[i].getRotation()))<.95f)
+                passes=4;
         }
     }
     for(int i=0;i<n;i++) {
@@ -197,13 +225,63 @@ API int mf_step(Scene* s,float* poses,int count,const float* impulses,int n) try
         if(p[1]!=0){v=b->getWorldTransform().getBasis()*v;w=b->getWorldTransform().getBasis()*w;}
         b->applyCentralImpulse(v);b->applyTorqueImpulse(w);
     }
-    s->world.stepSimulation(1.f/60,0);
+    // Bound the cost of following fast animation. Integrate a single 1/60 s
+    // interval and apply PMX impulses once, independently of the number of passes.
+    for(auto* b:s->bodies)
+        if(!b->isStaticOrKinematicObject() && b->getLinearVelocity().length2()>100)passes=4;
+    int swept=0;
+    for(auto& f:s->fabrics)f->terrainHits=0;
+    for(int sub=1;sub<=passes;sub++) {
+        float t=float(sub)/passes;
+        s->before.resize(count);
+        for(int i=0;i<count;i++) {
+            auto* b=s->bodies[i];
+            s->before[i]=b->getWorldTransform();
+            if(s->modes[i]==1)continue;
+            auto target=s->goals[i];
+            auto& start=s->starts[i];
+            target.setOrigin(start.getOrigin().lerp(target.getOrigin(),t));
+            if(s->modes[i]==0) {
+                if(sub!=passes)target.setRotation(start.getRotation().slerp(target.getRotation(),t));
+                b->setWorldTransform(target);
+            } else {
+                target.setRotation(b->getOrientation());
+                b->setCenterOfMassTransform(target);
+                b->setLinearVelocity(btVector3(0,0,0));
+            }
+        }
+        s->world.stepSimulation(1.f/(60*passes),0);
+        s->objects.clear();
+        for(auto* b:s->ground)s->objects.emplace_back(b,b->getWorldTransform());
+        for(int i=0;i<count;i++)if(s->modes[i]!=1)
+            s->objects.emplace_back(s->bodies[i],s->before[i]);
+        int castBudget=4096;
+        for(int i=0;i<count && castBudget>0;i++)if(s->modes[i]==1) {
+            auto* b=s->bodies[i];
+            sweep::Collider path(b,s->before[i]);
+            if(!animated && passes==1 && path.motion().length2()<.0004f)continue;
+            for(const auto& obstacle:s->objects) {
+                if(!path.bounds.overlaps(obstacle.bounds))continue;
+                if(--castBudget<0)break;
+                if(sweep::stop(*b,s->before[i],obstacle)) {
+                    if(obstacle.terrain())++swept;
+                    s->world.updateSingleAabb(b);
+                    path=sweep::Collider(b,s->before[i]);
+                }
+            }
+        }
+        if(!s->fabrics.empty()) {
+            for(int i=0;i<count;i++)if(s->modes[i]==1)
+                s->objects.emplace_back(s->bodies[i],s->before[i]);
+            for(auto& f:s->fabrics)f->protect(s->objects);
+        }
+    }
     if(++s->ticks%120==0)s->world.getWorldInfo().m_sparsesdf.GarbageCollect();
     for(int i=0;i<count;i++) {
         write(s->bodies[i]->getWorldTransform(),poses+i*7);
         if(!valid(poses+i*7,7))return -1;
     }
-    int hits=0;
+    int hits=swept;
     for(int i=0;i<s->dispatcher.getNumManifolds();i++){
         auto* m=s->dispatcher.getManifoldByIndexInternal(i);
         auto a=m->getBody0()->getUserIndex(),b=m->getBody1()->getUserIndex();

@@ -1,10 +1,10 @@
-# V2.7 角色工作台
+# V2.8 角色工作台
 
 自定义模型、独立能量和连携操作请先看[新版入门](RELAY.md)。下文的六部位编辑以余烬守卫为例。
 
 ## 在游戏里体验两名角色
 
-在单独的 Minecraft Java 1.21.1 测试实例安装 NeoForge 21.1.268 和 sunmint-2.7.0.jar。多人游戏两端装同一份 JAR，同一实例里只放一个 sunmint 版本。开启指令，选择非和平难度，在空旷处执行以下命令。
+在单独的 Minecraft Java 1.21.1 测试实例安装 NeoForge 21.1.268 和 sunmint-2.8.0.jar。多人游戏两端装同一份 JAR，同一实例里只放一个 sunmint 版本。开启指令，选择非和平难度，在空旷处执行以下命令。
 
 ~~~text
 /give @s sunmint:dawn_sword

@@ -33,8 +33,10 @@ core/build.py
 core/extensions.py
 core/foreman.py
 core/interchange.py
+core/live_preview.py
 core/mesh.py
 core/mmd.py
+core/mmd_match.py
 core/mmd_sections.py
 core/models.py
 core/native_lib.py
@@ -43,6 +45,7 @@ core/pixels.py
 core/plan.py
 core/pmx_mesh.py
 core/preflight.py
+core/preview_native.py
 core/production.py
 core/recovery.py
 core/roles.py
@@ -93,8 +96,10 @@ native/Bridge.cpp
 native/Cloth.hpp
 native/Joints.hpp
 native/README.md
+native/Sweep.hpp
 native/build.py
 native/check_cloth.py
+native/check_fast.py
 native/check_native.py
 native/factorybullet.dll
 native/factorybullet.sha256
@@ -159,6 +164,8 @@ tests/test_dynamics.py
 tests/test_extensions.py
 tests/test_factory.py
 tests/test_interchange.py
+tests/test_live_preview.py
+tests/test_matching28.py
 tests/test_mesh.py
 tests/test_mmd_sections.py
 tests/test_models.py
@@ -276,6 +283,7 @@ ui/index.html
 ui/logo.svg
 ui/mesh.css
 ui/mesh.js
+ui/physics.js
 ui/production.css
 ui/production.js
 ui/relay.js

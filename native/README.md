@@ -10,9 +10,14 @@
 python -B -X utf8 native/build.py ..\pybullet-3.2.7.tar.gz --zig C:\tools\zig\zig.exe --out ..\candidate.dll
 python -B -X utf8 native/check_native.py ..\candidate.dll
 python -B -X utf8 native/check_cloth.py ..\candidate.dll
+python -B -X utf8 native/check_fast.py ..\candidate.dll
 ```
 
 先核对源码和运行结果，确认需要更换时才将候选文件放入 native 目录并用实际文件的 SHA-256 更新校验文件。重新执行 `python -B -X utf8 tools/check_motion.py`、示例构建、两个客户端和独立服验证。不同工具链构建出的 DLL 摘要可能不同。链接时不使用 Python 运行库，也不打包 PyBullet 的 Python 模块或素材。
+
+## 高速运动与布料
+
+每个 1/60 秒模拟步最多细分 4 次，冲量只施加一次。执行相对运动凸扫掠，球体与地形盒使用保守边界。对布料节点、较长边的中点和三角面内部采样，按可动节点的逆质量分配修正。固定点与刚体锚点不被修正。碰撞屏蔽继续有效。每个子步最多测试 4096 对刚体候选，每块布料每轮保护最多处理 200 万次候选。快速旋转、未采样到的狭小区域、布料之间和候选过多的情况仍可能穿透。保守边界可能在墙角略早接触。
 
 ## 接口与坐标
 

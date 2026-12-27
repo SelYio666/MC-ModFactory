@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 from core.toolchain import wrapper_files
 from core.schema import require
 
-NAME = 'MC-ModFactory-2.7.0'
+NAME = 'MC-ModFactory-2.8.0'
 FILES = ROOT/'tools'/'release-files.txt'
 
 
@@ -45,6 +45,8 @@ def collect():
              'templates/FactorySmokeGear.java','PLUGINS.md','examples/aurora.json',
              'templates/FactoryRig.java','templates/FactorySkill.java','templates/FactoryMotion.java',
              'templates/FactorySmokeSkill.java','core/models.py','ui/studio.js','ui/viewport.js','ui/studio.css',
+             'core/live_preview.py','core/preview_native.py','ui/physics.js','core/mmd_match.py',
+             'core/texture_resolver.py','native/Sweep.hpp','native/check_fast.py',
              'core/native_lib.py','native/Bridge.cpp','native/Joints.hpp','native/Cloth.hpp','native/build.py','native/check_native.py','native/check_cloth.py','native/README.md',
              'native/factorybullet.dll','native/factorybullet.sha256','templates/FactoryBullet.java',
              'templates/FactoryGround.java','templates/FactoryTerrain.java','templates/FactorySoft.java',

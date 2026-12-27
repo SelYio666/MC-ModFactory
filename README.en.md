@@ -1,4 +1,4 @@
-# MC-ModFactory 2.7.0
+# MC-ModFactory 2.8.0
 
 [简体中文](README.md) · [Contributing](CONTRIBUTING.md) · [Notices](THIRD_PARTY.md)
 
@@ -6,9 +6,9 @@
 
 Turn a JSON definition into a Java project for Minecraft Java 1.21.1 and NeoForge 21.1.268. The generator creates items, food, solid blocks, recipes, textures, translations and a creative tab. A headless GameTest checks registration and recipe output IDs and counts. Menus and most messages are in Chinese.
 
-## Version 2.7
+## Version 2.8
 
-Open 模型与动作转换 in the sunmint project to preview the original Starbud character. Bind it to tide, build and test, then press Y and F5 in game. Import PMX 2.0/2.1 and VMD 0002 as a skinned player mesh with up to eight actions. See the [conversion guide](MESH.md) for texture support, CLI commands and limitations. The generated NeoForge renderer supports SDEF, QDEF, constrained IK, VMD expressions, rigid bodies and cloth. Windows x64 clients can use the bundled Bullet 3.26 library for rigid and soft dynamics with nearby block collisions. Other platforms use the Java fallback. See [native build instructions](native/README.md). The web preview uses linear skinning. Reimport original PMX files to recover parameters omitted by older exports.
+Open 模型与动作转换 in the sunmint project to preview the original Starbud character. Bind it to tide, build and test, then press Y and F5 in game. Import PMX 2.0/2.1 and VMD 0002 as a skinned player mesh with up to eight actions. See the [conversion guide](MESH.md) for texture support, CLI commands and limitations. The generated NeoForge renderer supports SDEF, QDEF, constrained IK, VMD expressions, rigid bodies and cloth. Windows x64 clients can use the bundled Bullet 3.26 library for rigid and soft dynamics with nearby block collisions. Other platforms use the Java fallback. See [native build instructions](native/README.md). Live preview runs the bundled Bullet library in a local child process on Windows x64. Try 跳跃 (jump), 急停 (stop) and 复位 (reset). Java-target projects or unsupported platforms use a browser approximation. The preview uses linear skinning and a flat floor. Check IK, advanced skinning, textures and world collisions in the game. The importer can recover unique truncated VMD names and relocate textures within an uploaded archive. Select a PMX bone by zero-based index with an alias such as {"Arm":"#12"}. Missing images can fall back to the material tint. Reimport original PMX files to recover parameters omitted by older exports.
 
 Open 多 AI 生产中心 to plan a batch. Preview each wave, collect results and review the combined drafts before saving. Two independent Foreman endpoints are needed for creation and review. The local PMX/VMD inventory and GameTest verification also work without an AI account. See the [production guide](PRODUCTION.md).
 

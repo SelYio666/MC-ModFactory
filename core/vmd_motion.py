@@ -1,6 +1,7 @@
 import math
 import struct
-import unicodedata
+
+from .mmd_match import NameMatcher, normalize
 
 _FPS = 30.0
 _MIN_DURATION = 1.0 / _FPS
@@ -10,20 +11,6 @@ _BONE_RECORD_SIZE = 111
 _MAX_BONE_KEYS = 60000
 _MAX_FRAME = 18000
 _BONE_RECORD = struct.Struct("<15sI3f4f64s")
-
-
-def _normalize_name(name: str) -> str:
-    return " ".join(unicodedata.normalize("NFKC", name).split()).casefold()
-
-
-def _decode_name(raw: bytes, record_number: int) -> str:
-    raw = raw.split(b"\x00", 1)[0]
-    try:
-        return raw.decode("cp932")
-    except UnicodeDecodeError as exc:
-        raise ValueError(
-            f"第 {record_number} 条骨骼关键帧的名称无法按 CP932 解码"
-        ) from exc
 
 
 def _validate_scale(scale: float) -> float:
@@ -38,53 +25,21 @@ def _validate_scale(scale: float) -> float:
     return value
 
 
-def _build_pmx_index(names: list[list[str]], warnings: list[str]) -> dict[str, int]:
-    index_by_name: dict[str, int] = {}
-    duplicates: set[tuple[str, int]] = set()
-    for index, pair in enumerate(names):
-        if not isinstance(pair, (list, tuple)):
-            raise ValueError(f"PMX 骨骼名称条目必须是名称数组：下标 {index}")
-        for name in pair:
-            if not isinstance(name, str):
-                raise ValueError(f"PMX 骨骼名称必须是字符串：下标 {index}")
-            key = _normalize_name(name)
-            if not key:
-                continue
-            existing = index_by_name.get(key)
-            if existing is None:
-                index_by_name[key] = index
-            elif existing != index and (key, index) not in duplicates:
-                duplicates.add((key, index))
-                warnings.append(
-                    f"PMX 骨骼名称重复：“{name.strip()}”已指向多个下标，使用下标 {existing}"
-                )
-    return index_by_name
-
-
-def _build_alias_index(aliases: dict[str, str] | None) -> dict[str, str]:
-    if aliases is None:
-        return {}
-    if not isinstance(aliases, dict):
-        raise ValueError("aliases 必须是 VMD 名称到 PMX 名称的映射")
-    result: dict[str, str] = {}
-    for source, target in aliases.items():
-        if not isinstance(source, str) or not isinstance(target, str):
-            raise ValueError("aliases 的键和值必须是字符串")
-        source_key = _normalize_name(source)
-        target_key = _normalize_name(target)
-        if source_key and target_key:
-            result[source_key] = target_key
-    return result
-
-
 def read_motion(
     data: bytes,
     names: list[list[str]],
     scale: float,
     aliases: dict[str, str] | None = None, *, allow_empty=False,
 ) -> tuple[dict, list[str]]:
-    from toolchain.tools.vmd_reader import parse_vmd
+    """Keep the bone-only public API while validating every trailing section."""
+    from .mmd_sections import motion_extras
+    anim, notes = read_bones(data, names, scale, aliases, allow_empty=allow_empty)
+    motion_extras(bytes(data), [], names, aliases)
+    return anim, notes
 
+
+def read_bones(data, names, scale, aliases, *, allow_empty):
+    """Decode bone records. Callers also validate the model and auxiliary tables."""
     if not isinstance(data, (bytes, bytearray, memoryview)):
         raise ValueError("VMD 数据必须是字节串")
     raw = bytes(data)
@@ -97,22 +52,17 @@ def read_motion(
     if len(raw) < bone_end:
         raise ValueError("VMD 骨骼段数据不完整")
 
-    parse_vmd(raw, "input.vmd")
     scale_value = _validate_scale(scale)
     warnings: list[str] = []
-    pmx_index = _build_pmx_index(names, warnings)
-    alias_index = _build_alias_index(aliases)
-
+    matcher = NameMatcher(names, aliases=aliases)
     frames_by_bone: dict[int, dict[int, list[float]]] = {}
-    resolved: dict[str, tuple[int | None, str]] = {}
-    unmatched: dict[str, str] = {}
-
+    owners, unmatched, conflicts = {}, set(), set()
+    blocked = set()
     overwritten = 0
     for record_number, record in enumerate(
         _BONE_RECORD.iter_unpack(raw[_BONE_DATA_OFFSET:bone_end]), start=1
     ):
         raw_name, frame, px, py, pz, rx, ry, rz, rw, curve = record
-        name = _decode_name(raw_name, record_number)
 
         if frame > _MAX_FRAME:
             raise ValueError(
@@ -141,25 +91,30 @@ def read_motion(
         if not all(math.isfinite(d) and abs(d)<=10_000_000 for d in (dx,dy,dz)):
             raise ValueError(f"第 {record_number} 条骨骼关键帧缩放后坐标溢出")
 
-        key = _normalize_name(name)
-        cached = resolved.get(key)
-        if cached is None:
-            target_key = alias_index.get(key, key)
-            cached = (pmx_index.get(target_key), target_key)
-            resolved[key] = cached
-        bone_index, target_key = cached
+        match = matcher.resolve(raw_name)
+        bone_index = match.index
         if bone_index is None:
-            if key not in unmatched:
-                display = name.strip() or "<空>"
-                unmatched[key] = display
-                if target_key != key:
-                    warnings.append(
-                        f"未匹配的 VMD 骨骼：{display}（别名目标不存在）"
-                    )
-                else:
-                    warnings.append(f"未匹配的 VMD 骨骼：{display}")
+            if match.source not in unmatched:
+                unmatched.add(match.source)
+                detail = f'（{match.detail}）' if match.detail else ''
+                warnings.append(f'未匹配的 VMD 骨骼：{match.source}{detail}')
             continue
 
+        # Never interleave two unrelated source tracks. Prefer an explicit
+        # manual mapping over exact names, then unique prefixes, then aliases.
+        old = owners.get(bone_index)
+        if old and normalize(old.source) != normalize(match.source):
+            conflicts.add(bone_index)
+            if match.priority < old.priority:
+                continue
+            frames_by_bone.pop(bone_index, None)
+            if match.priority == old.priority:
+                blocked.add(bone_index)
+                continue
+            blocked.discard(bone_index)
+        if bone_index in blocked:
+            continue
+        owners[bone_index] = match
         keys = frames_by_bone.setdefault(bone_index, {})
         if frame in keys:
             overwritten += 1
@@ -177,11 +132,18 @@ def read_motion(
         # Only nonlinear interpolation needs the VMD control bytes. Keep old linear keys compact.
         if any(curve[i]!=curve[i+4] or curve[i+8]!=curve[i+12] for i in range(4)):
             keys[frame].extend(min(b,127) for b in curve[:16])
+    if conflicts:
+        warnings.append(f'{len(conflicts)} 根骨骼有多条源轨，已优先使用明确映射或完整名称。'
+                        f'其中 {len(blocked)} 根同优先级冲突，已跳过。')
+    for priority, kind in ((2, '截断名'), (1, '标准骨名')):
+        fixed = [o.source for i, o in owners.items() if o.priority == priority and i not in blocked]
+        if fixed:
+            warnings.append(f'按{kind}自动匹配 {len(fixed)} 根骨骼，含 ' + '、'.join(fixed[:4]))
     if overwritten:
         warnings.append(f'{overwritten} 个关键帧映射到相同骨骼和时间，保留最后一个。')
     if not frames_by_bone and not allow_empty:
-        if unmatched:
-            raise ValueError("VMD 骨骼全部未匹配 PMX 模型")
+        if warnings:
+            raise ValueError("VMD 骨骼全部未匹配 PMX 模型。" + warnings[0])
         raise ValueError("VMD 中没有骨骼关键帧")
 
     tracks: dict[str, list[list[float]]] = {}

@@ -24,20 +24,26 @@ function meshView(preferred){
    </div>
    <div class="meshPhysicsInfo"><label><input id="meshGround" type="checkbox" checked>地形碰撞</label><small id="meshPlatform">Windows x64</small></div>
    <div class="meshChecks"><label><input id="meshIk" type="checkbox" checked>骨骼 IK</label><label><input id="meshExpressions" type="checkbox" checked>表情与形变</label></div>
-   <details><summary>布料、包内路径与骨骼映射</summary>
+   <label class="meshFallback"><input id="meshRepair" type="checkbox" checked> 自动修复缺失贴图</label>
+   <details><summary>布料、路径与手动映射</summary>
    <label>自动布料 · 固定上沿<select id="meshCloth"><option value="">先预览模型，再选材质</option></select></label>
    <select id="meshMode" aria-label="转换内容"><option value="auto">按文件自动识别</option><option value="static">仅导入模型，忽略动作</option><option value="motionOnly">仅更新动作，忽略模型</option></select>
    <input id="meshPmx" placeholder="多个 PMX 时填写包内路径" aria-label="PMX 路径">
    <input id="meshVmd" placeholder="多个 VMD 时填写包内路径" aria-label="VMD 路径">
-   <textarea id="meshMap" rows="2" placeholder='{"VMD 骨名":"PMX 骨名"}' aria-label="骨骼映射"></textarea>
-   <label class="meshFallback"><input id="meshFallback" type="checkbox"> 缺图时使用材质颜色</label></details>
+   <label>骨骼索引 · 可用编号代替同名目标<select id="meshBone" aria-label="查找 PMX 骨骼编号"></select></label>
+   <textarea id="meshMap" rows="2" placeholder='{"VMD 骨名":"PMX 骨名或 #编号"}' aria-label="骨骼映射"></textarea>
+   <textarea id="meshTextureMap" rows="2" placeholder='{"原贴图名":"包内新路径"}' aria-label="贴图映射"></textarea>
+   <label class="meshFallback"><input id="meshFallback" type="checkbox"> 关闭修复后仍允许使用材质色</label></details>
    ${btn('mesh_convert','转换并预览','cube','primary')}
    <p>文件仅在本机处理，合计上限 32 MiB。导入 PMX 会替换角色已有的转换模型及动作。仅导入 VMD 可更新动作。已绑定时可直接调整模拟设置。</p>
    ${current.mesh?btn('mesh_remove','解除模型绑定','link','plain danger'):''}
   </section>
   <section class="meshPanel meshStage">
-   <div class="meshTop"><strong id="meshLabel">读取网格中…</strong><span class="meshEyebrow">本地预览</span></div>
-   <div class="meshCanvas"><canvas aria-label="网格与骨骼动作预览" id="meshCanvas"></canvas><small>拖动旋转 · 物理、IK 和高级蒙皮在游戏中显示</small></div>
+   <div class="meshTop"><strong id="meshLabel">读取网格中…</strong><span id="meshStatus" class="meshEyebrow">准备预览</span></div>
+   <div class="meshCanvas"><canvas aria-label="网格与实时物理预览" id="meshCanvas"></canvas><small>拖动旋转 · 材质色预览</small></div>
+   <div class="meshLiveBar"><label><input type="checkbox" id="meshLive" checked>实时物理</label>
+    <button type="button" id="meshHop">跳跃</button><button type="button" id="meshStop">急停</button><button type="button" id="meshReset">复位</button>
+    <output id="meshMeter">等待模型</output></div>
    <div class="meshPlay"><button id="meshPause" type="button">暂停</button><input aria-label="动作进度" id="meshSeek" min="0" max="1" step="0.001" value="0" type="range"><output id="meshTime">0 s</output></div>
    <div id="meshCounts"></div><div id="meshNotes" role="status"></div>
    <div class="meshBottom"><span id="meshNotice">等待转换</span>${btn('mesh_apply','确认绑定','tick','primary','id="meshSave" disabled')}</div>
@@ -107,7 +113,7 @@ async function meshAction(act){
    const files=[...$('#meshFiles').files];
    if(!files.length)throw Error('请选择模型、动作或 ZIP 文件');
    if(files.reduce((sum,f)=>sum+f.size,0)>33554432)throw Error('一次选择的文件总量上限为 32 MiB，较大的文件请用命令行转换');
-   Object.assign(params,{static:$('#meshMode').value==='static',motion_only:$('#meshMode').value==='motionOnly',model:$('#meshPmx').value.trim(),motion:$('#meshVmd').value.trim(),fallback:$('#meshFallback').checked,aliases:JSON.parse($('#meshMap').value.trim()||'{}')});
+   Object.assign(params,{static:$('#meshMode').value==='static',motion_only:$('#meshMode').value==='motionOnly',model:$('#meshPmx').value.trim(),motion:$('#meshVmd').value.trim(),repair:$('#meshRepair').checked,texture_map:JSON.parse($('#meshTextureMap').value.trim()||'{}'),fallback:$('#meshFallback').checked,aliases:JSON.parse($('#meshMap').value.trim()||'{}')});
    params.files=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{
     const r=new FileReader();r.onerror=()=>reject(Error('读取文件失败'));
     r.onload=()=>resolve({name:file.name,data:r.result.split(',')[1]});r.readAsDataURL(file);
@@ -137,6 +143,7 @@ async function meshAction(act){
   $('#meshNotice').textContent=token?(settings?'仅更新模拟设置':r.model_replaced?'将替换模型与全部动作':'仅更新'+meshSlots[clip]+'动作'):'已绑定 · 构建时自动打包';
   $('#meshCounts').innerHTML=[['顶点',r.vertices],['三角面',r.triangles],['骨骼',r.bones],['材质',r.materials],['SDEF',a.sdef],['QDEF',a.qdef],
    ['IK 链',a.ik],['形变',a.morphs],['刚体',a.bodies],['关节',a.joints],['柔体',a.soft],['贴图',r.textures]].map(([k,v])=>`<div><b>${v.toLocaleString()}</b>${k}</div>`).join('');
+  $('#meshBone').replaceChildren(...r.view.names.map((names,i)=>new Option('#'+i+' · '+[...new Set(names.filter(Boolean))].join(' / '),i)));
   const stats=Object.entries(r.animations).map(([k,v])=>`${meshSlots[k]||k} · ${v.tracks} 骨骼轨 · ${v.expressions} 表情轨 · ${v.switches} IK 轨`);
   if(r.legacy)r.warnings.unshift('旧版网格。请重导原始 PMX 以启用模拟。');
   $('#meshNotes').textContent=[stats.join('　')||'静态模型',...r.view.sampled?['预览仅抽样显示，构建保留完整网格。']:[],...r.warnings].join('\n');
@@ -203,19 +210,61 @@ function meshPreview(data,expressions){
   return offsets;
  };
  const bounds=points.reduce((s,p)=>[Math.max(s[0],Math.hypot(p[0],p[2])),Math.max(s[1],p[1])],[.01,.01]);
- const refresh=()=>{
-  if(!canvas.isConnected||canvas!==$('#meshCanvas'))return;
-  const W=canvas.width=Math.max(1,Math.round(canvas.clientWidth*1.5)),H=canvas.height=Math.max(1,Math.round(canvas.clientHeight*1.5));
-  const factor=Math.min(W*.41/bounds[0],H*.81/bounds[1]),cs=Math.cos(angle),sn=Math.sin(angle);
+ const live=meshDynamics(data,rot,multiply);
+ const valid=()=>canvas.isConnected&&canvas===$('#meshCanvas')&&canvas.dataset.draw===id;
+ const id=canvas.dataset.draw=String(meshEpoch);
+ const check=$('#meshLive');
+ let changed=true,stress='',age=0,revision=0;
+ const pausedByDefault=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(live.has&&!pausedByDefault)playing=true;
+ function reset(){
+  revision++;live.clear();stress='';age=0;last=0;changed=true;
+ }
+ function impulse(name){
+  reset();stress=name;playing=true;
+ }
+ $('#meshHop').onclick=()=>impulse('hop');
+ $('#meshStop').onclick=()=>impulse('stop');
+ $('#meshReset').onclick=()=>{clock=0;reset();};
+ check.onchange=()=>{reset();if(check.checked)playing=true;};
+ toggle.disabled=!duration&&!live.has;
+ seek.disabled=!duration;
+ toggle.onclick=()=>{playing=!playing;last=0;changed=true;};
+ seek.oninput=()=>{playing=false;clock=Number(seek.value)*duration;reset();};
+ canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId);
+ canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){angle+=e.movementX*.012;changed=true;}};
+ const render=async(dt)=>{
+  const current=revision;
+  const W=Math.max(1,Math.round(canvas.clientWidth*1.5)),H=Math.max(1,Math.round(canvas.clientHeight*1.5));
+  const factor=Math.min(W*.38/bounds[0],H*.76/bounds[1]),cs=Math.cos(angle),sn=Math.sin(angle);
   const transforms=[];
+  const move=[0,0,0];
+  if(stress==='hop')move[1]=Math.max(0,4*age*(.54-age))*Math.min(1,bounds[1]/1.8);
+  if(stress==='stop'){
+   // Move the whole avatar, then stop. The camera follows it horizontally.
+   move[0]=Math.min(1,Math.max(0,(age-.15)/.21))*1.55;
+  }
+  const anim=bones.map((_,i)=>sample(clip?.tracks[i],clock));
+  for(const [i,src,amount,rotation,translation] of data.grants){
+   const out=anim[i],source=anim[src];
+   if(translation)for(let j=1;j<4;j++)out[j]+=source[j]*amount;
+   if(rotation){
+    const sign=source[7]<0?-1:1;
+    const a=Math.acos(Math.min(1,Math.abs(source[7])));
+    const gain=sign*(a<1e-6?amount:Math.sin(a*amount)/Math.sin(a));
+    const q=multiply(out.slice(4),[source[4]*gain,source[5]*gain,source[6]*gain,Math.cos(a*amount)]);
+    const norm=Math.hypot(...q)||1;
+    for(let j=0;j<4;j++)out[j+4]=q[j]/norm;
+   }
+  }
   for(const i of order){
-   const [p,x,y,z]=bones[i],f=sample(clip?.tracks[i],clock);
-   const parent=transforms[p]||{r:[0,0,0,1],s:[0,0,0]};
+   const [p,x,y,z]=bones[i],f=anim[i];
+   const parent=transforms[p]||{r:[0,0,0,1],s:move};
    const r=multiply(parent.r,f.slice(4)),origin=rot(parent.r,x+f[1],y+f[2],z+f[3]),pivot=rot(r,x,y,z);
    transforms[i]={r,s:origin.map((v,j)=>v+parent.s[j]-pivot[j])};
   }
   const delta=expressionOffsets();
-  const v=points.map((p,i)=>{
+  function skin(p,i){
    const [u,v,w0]=delta[i]||[0,0,0];
    let x=0,y=0,z=0;
    for(let j=3;j<11;j+=2){
@@ -223,9 +272,34 @@ function meshPreview(data,expressions){
     const {r,s}=transforms[p[j]],t=rot(r,p[0]+u,p[1]+v,p[2]+w0);
     x+=(t[0]+s[0])*w;y+=(t[1]+s[1])*w;z+=(t[2]+s[2])*w;
    }
+   return [x,y,z];
+  }
+  const raw=points.map(skin);
+  const applyCloth=await live.frame(transforms,raw,order,dt);
+  if(!valid()||current!==revision)return;
+  const posed=applyCloth&&data.simulation.bodies.length?points.map(skin):raw;
+  if(applyCloth)applyCloth(posed);
+  if(canvas.width!==W)canvas.width=W;
+  if(canvas.height!==H)canvas.height=H;
+  ctx.clearRect(0,0,W,H);
+  const project=([x,y,z])=>{
+   x-=move[0];
    const d=z*cs-x*sn;
-   return [W/2+(x*cs+z*sn)*factor,H*.51-(y-bounds[1]/2-d*.08)*factor,d+y*.08];
-  });
+   return [W/2+(x*cs+z*sn)*factor,H*.485-(y-bounds[1]/2-d*.12)*factor,d+y*.12];
+  };
+  if(live.ground&&check.checked){
+   const unit=bounds[1]/7;
+   ctx.lineWidth=1;ctx.strokeStyle='#428b7870';ctx.beginPath();
+   for(let i=-6;i<=6;i++)for(const axis of [0,1]){
+    const shift=axis?0:move[0]%unit;
+    const x=i*unit-shift,q=unit*6;
+    const a=project([move[0]+(axis?-q:x),0,axis?x:-q]);
+    const b=project([move[0]+(axis?q:x),0,axis?x:q]);
+    ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);
+   }
+   ctx.stroke();
+  }
+  const v=posed.map(project);
   const depth=f=>v[f[0]][2]+v[f[1]][2]+v[f[2]][2];
   faces.sort((a,b)=>depth(a)-depth(b));
   for(const [a,b,c,r,g,blue,alpha] of faces){
@@ -236,25 +310,29 @@ function meshPreview(data,expressions){
    ctx.fillStyle=ctx.strokeStyle='rgba('+[r*light,g*light,blue*light,alpha].join(',')+')';
    ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.lineTo(C[0],C[1]);ctx.closePath();ctx.fill();ctx.lineWidth=.75;ctx.stroke();
   }
-  $('#meshTime').textContent=clock.toFixed(2)+' / '+duration.toFixed(2)+' s';
+  $('#meshTime').textContent=duration?clock.toFixed(2)+' / '+duration.toFixed(2)+' s':'静态姿势';
   toggle.textContent=playing?'暂停':'播放';seek.value=clock/(duration||1);
  };
- const loop=now=>{
-  if(!canvas.isConnected||canvas!==$('#meshCanvas'))return;
-  if(!last||now-last>49){
-   if(playing)clock=(clock+(last?(now-last)/1000:0))%duration;
-   if(playing||!last||Math.round(canvas.clientWidth*1.5)!==canvas.width)refresh();
+ async function tick(now){
+  if(!valid()){live.dispose();return;}
+  if(changed||!last||now-last>=32){
+   const dt=playing&&last?Math.min((now-last)/1000,.1):0;
+   if(playing){
+    if(duration)clock=(clock+dt)%duration;
+    age+=dt;
+   }
+   if(playing||changed||Math.round(canvas.clientWidth*1.5)!==canvas.width||Math.round(canvas.clientHeight*1.5)!==canvas.height){
+    changed=false;
+    try{await render(dt);}
+    catch(e){
+     live.dispose();
+     if(valid())$('#meshStatus').textContent='预览失败 · '+e.message;
+     return;
+    }
+   }
    last=now;
   }
   requestAnimationFrame(tick);
- };
- toggle.disabled=seek.disabled=!duration;
- toggle.onclick=()=>{playing=!playing;refresh();};
- seek.oninput=()=>{playing=false;clock=Number(seek.value)*duration;refresh();};
- canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId);
- canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){angle+=e.movementX*.012;refresh();}};
- // Stop the previous drawing loop when a subsequent conversion reuses the same panel.
- const id=canvas.dataset.draw=String(meshEpoch);
- const tick=t=>{if(canvas.dataset.draw===id)loop(t);};
+ }
  requestAnimationFrame(tick);
 }

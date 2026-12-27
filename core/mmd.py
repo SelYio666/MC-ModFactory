@@ -60,22 +60,15 @@ def _surface(mesh, material):
 
 
 def merge_motion(mesh, clip, data, aliases):
-    from .vmd_motion import read_motion
+    from .vmd_motion import read_bones
     from .mmd_sections import motion_extras
-    # Validate the complete VMD before interpreting auxiliary tracks.
-    anim, notes = read_motion(data,mesh['names'],mesh['scale'],aliases,allow_empty=True)
-    extra, warnings = motion_extras(data,mesh.get('morphs',[]),mesh['names'],aliases)
+    anim, notes = read_bones(data,mesh['names'],mesh['scale'],aliases,allow_empty=True)
+    controllers = {chain['controller'] for chain in mesh['ik']} if mesh.get('version')==2 else None
+    extra, warnings = motion_extras(data,mesh.get('morphs',[]),mesh['names'],aliases,controllers=controllers)
     notes.extend(warnings)
-    if mesh.get('version')==2:
-        controllers = {str(chain['controller']) for chain in mesh['ik']}
-        invalid = set(extra['ikSwitch'])-controllers
-        for key in invalid:
-            del extra['ikSwitch'][key]
-        if invalid:
-            notes.append(f'忽略 {len(invalid)} 条未匹配到 IK 控制骨的开关轨。')
     has_expression = bool(extra['expressions'])
     has_ik = bool(extra['ikSwitch'])
-    require(anim['tracks'] or has_expression or has_ik, 'VMD 没有骨骼、表情或 IK 开关能匹配该模型')
+    require(anim['tracks'] or has_expression or has_ik, 'VMD 没有骨骼、表情或 IK 开关能匹配该模型。' + ' '.join(notes[:3]))
     old = mesh['animations'].get(clip,{})
     overlay = not anim['tracks']
     if overlay and old.get('tracks'):

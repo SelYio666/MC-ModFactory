@@ -4,7 +4,7 @@ import struct
 
 from toolchain.tools.pmx_reader import _Reader
 from .schema import require
-from .vmd_motion import _normalize_name
+from .mmd_match import NameMatcher, spellings
 
 
 def _count(r, limit, label):
@@ -223,57 +223,21 @@ def sections(r: _Reader, header: bytes, version: float, scale: float, origin: li
     return dict(morphs=morphs, bodies=bodies, joints=joints, soft=soft, warnings=[])
 
 
-def _name_map(pairs, width):
-    lookup, prefixes = {}, {}
-    for i, pair in enumerate(pairs):
-        for name in pair:
-            key = _normalize_name(name)
-            if key:
-                lookup.setdefault(key, i)
-            # VMD keys use fixed CP932 byte fields. Map a truncated name only
-            # if that prefix has one owner and is not another bone's full name.
-            try:
-                raw = name.encode('cp932')
-            except UnicodeEncodeError:
-                continue
-            if len(raw) > width:
-                short = _normalize_name(raw[:width].decode('cp932', 'ignore'))
-                if short and prefixes.setdefault(short, i) != i:
-                    prefixes[short] = None
-    for key, i in prefixes.items():
-        if i is not None:
-            lookup.setdefault(key, i)
-    return lookup
-
-
 def _tracks(table):
     return {str(i): [[frame / 30., keys[frame]] for frame in sorted(keys)]
             for i, keys in sorted(table.items())}
 
 
-def motion_extras(data: bytes, morphs: list, names: list[list[str]], aliases=None) -> tuple[dict, list[str]]:
+def motion_extras(data: bytes, morphs: list, names: list[list[str]], aliases=None, *, controllers=None) -> tuple[dict, list[str]]:
     """Read the morph and IK tables of a VMD 0002, including expression-only takes."""
     r = _Reader(data, 'VMD')
     require(r.bytes(30).split(b'\0', 1)[0] == b'Vocaloid Motion Data 0002', 'VMD 文件头无效')
-    r.bytes(20)
+    spellings(r.bytes(20).split(b'\0', 1)[0], 20)
     r.bytes(_count(r, 60000, 'VMD 骨骼帧') * 111)
 
     def count(limit, label):
         # Old exporters may leave out entire trailing blocks.
         return _count(r, limit, label) if r.offset < len(data) else 0
-
-    def lookup(width, mapping):
-        raw_name = r.bytes(width).split(b'\0', 1)[0]
-        key = _normalize_name(raw_name.decode('cp932'))
-        if key in mapping:
-            return mapping[key]
-        # Some Chinese exports mix CP936 and CP932 in the same file. Only
-        # accept the alternate spelling if the model actually contains it.
-        try:
-            alternative = _normalize_name(raw_name.decode('gbk'))
-        except UnicodeDecodeError:
-            return None
-        return mapping.get(alternative)
 
     def put(table, key, frame, value):
         if key is not None:
@@ -283,25 +247,21 @@ def motion_extras(data: bytes, morphs: list, names: list[list[str]], aliases=Non
 
     expressions, switches, warnings = {}, {}, []
     size = count(60000, 'VMD 表情帧')
-    mapping = _name_map((m['names'] for m in morphs), 15) if size else {}
+    mapping = NameMatcher((m['names'] for m in morphs), anatomy=False) if size else None
     missing = 0
     for _ in range(size):
-        index = lookup(15, mapping)
+        index = mapping.resolve(r.bytes(15)).index
         frame, weight = r.u32(), r.f32()
         require(frame <= 18000 and math.isfinite(weight) and abs(weight) <= 1e7, 'VMD 表情帧时间或权重无效')
         missing += put(expressions, index, frame, weight)
     if missing:
-        warnings.append(f'{missing} 条表情关键帧未匹配到 PMX 形态。')
+        warnings.append(f'{missing} 条表情关键帧未唯一匹配到 PMX 形态。')
     for width in (61, 28, 9):  # camera, light, self-shadow
         n = count(1_000_000, 'VMD 非角色帧')
         require(n * width <= len(data)-r.offset, 'VMD 非角色轨道截断')
         r.offset += n * width
     size = count(60000, 'VMD IK 帧')
-    mapping = _name_map(names, 20) if size else {}
-    if size and aliases:
-        targets = mapping.copy()
-        for source, target in aliases.items():
-            mapping[_normalize_name(source)] = targets.get(_normalize_name(target))
+    mapping = NameMatcher(names, 20, aliases, eligible=controllers) if size else None
     missing, budget = 0, 60000
     for _ in range(size):
         frame, visible = r.u32(), r.u8()
@@ -309,9 +269,9 @@ def motion_extras(data: bytes, morphs: list, names: list[list[str]], aliases=Non
         n = _count(r, budget, 'VMD IK 开关')
         budget -= n
         for _ in range(n):
-            index, enabled = lookup(20, mapping), r.u8()
+            index, enabled = mapping.resolve(r.bytes(20)).index, r.u8()
             require(enabled in (0, 1), 'VMD IK 开关值无效')
             missing += put(switches, index, frame, enabled)
     if missing:
-        warnings.append(f'{missing} 条 IK 开关未匹配到 PMX 骨骼。')
+        warnings.append(f'{missing} 条 IK 开关未唯一匹配到 PMX 控制骨。')
     return dict(expressions=_tracks(expressions), ikSwitch=_tracks(switches)), warnings

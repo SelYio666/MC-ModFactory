@@ -1,4 +1,5 @@
 #pragma once
+#include "Sweep.hpp"
 #include "BulletSoftBody/btSoftRigidDynamicsWorld.h"
 #include "BulletSoftBody/btSoftBody.h"
 #include "BulletDynamics/Dynamics/btRigidBody.h"
@@ -19,6 +20,119 @@ struct Fabric {
     std::vector<btVector3> reference;
     int velocityPasses=0;
     float pressure=0;
+    std::vector<std::pair<int,int>> surfaceEdges;
+
+    std::vector<btVector3> previous;
+    std::vector<const sweep::Collider*> candidates;
+    int terrainHits=0;
+
+    // Adding a slab can create a new collider around a resting node before the
+    // player's new position arrives. The underside of that slab is an internal
+    // face of the solid stack, not a free escape route. Find the connected
+    // vertical interval at each affected node before accepting a new CCD origin.
+    bool raised=false;
+    void recoverSupport(const std::vector<sweep::Bounds>& sorted) {
+        if(sorted.empty())return;
+        const float pad=body->getCollisionShape()->getMargin();
+        for(int i=0;i<size();++i) {
+            auto& p=body->m_nodes[i];
+            if(p.m_im<=0 || p.m_battach)continue;
+            const auto& x=p.m_x;
+            float bottom=0,top=0;
+            bool found=false;
+            for(const auto& box:sorted) {
+                if(x.x()<box.lo.x()-pad || x.x()>box.hi.x()+pad ||
+                   x.z()<box.lo.z()-pad || x.z()>box.hi.z()+pad)continue;
+                if(!found || box.lo.y()>top+2*pad) {
+                    if(box.lo.y()>x.y()+pad)break;
+                    bottom=box.lo.y();top=box.hi.y();found=true;
+                } else top=btMax(top,box.hi.y());
+            }
+            if(!found || x.y()>=top+pad || top-x.y()>x.y()-bottom)continue;
+            if(top-x.y()>.05f)raised=true;
+            p.m_x.setY(top+pad);
+            previous[i]=p.m_q=p.m_x;
+            if(p.m_v.y()<0)p.m_v.setY(0);
+            if(p.m_vn.y()<0)p.m_vn.setY(0);
+            ++terrainHits;
+        }
+    }
+
+    // PMX pins and pose matching are applied after a game tick and Bullet link
+    // projection can itself move a node through a thin obstacle. Keep an independent
+    // history of last safe points and sweep both changes, including relative motion.
+    void protect(const std::vector<sweep::Collider>& objects) {
+        auto& nodes=body->m_nodes;
+        float margin=body->getCollisionShape()->getMargin();
+        const btVector3 pad(margin,margin,margin);
+        sweep::Bounds area(nodes[0].m_x,previous[0]);
+        for(int i=1;i<size();++i) {
+            area.lo.setMin(previous[i]);area.hi.setMax(previous[i]);
+            area.lo.setMin(nodes[i].m_x);area.hi.setMax(nodes[i].m_x);
+        }
+        area.lo-=pad;area.hi+=pad;
+        candidates.clear();
+        for(const auto& obj:objects) {
+            if(!obj.bounds.overlaps(area)||!obj.accepts(*body))continue;
+            const auto& omitted=body->m_collisionDisabledObjects;
+            if(omitted.findLinearSearch(obj.body)!=omitted.size())continue;
+            candidates.push_back(&obj);
+        }
+
+        // Test an interior sample and distribute the normal correction using
+        // inverse mass. Pins and rigid anchors are never displaced.
+        auto freeNode=[](const btSoftBody::Node& p){return p.m_im>0 && !p.m_battach;};
+        int budget=2000000;
+        auto sample=[&](btSoftBody::Node* const* points,int count) {
+            btVector3 start(0,0,0),end(0,0,0);
+            float inv=0;
+            for(int k=0;k<count;k++){
+                auto* p=points[k];
+                start+=previous[p-&nodes[0]];end+=p->m_x;
+                if(freeNode(*p))inv+=p->m_im;
+            }
+            if(inv<=0)return;
+            start/=float(count);end/=float(count);
+            for(auto* obj:candidates) {
+                if(--budget<0)return;
+                if(!obj->bounds.overlaps(sweep::Bounds(start,end,margin)))continue;
+                btVector3 original=end,normal;
+                if(!obj->project(start,end,margin,normal))continue;
+                if(obj->terrain())++terrainHits;
+                const auto correction=(end-original)*(float(count)/inv);
+                for(int k=0;k<count;k++) {
+                    auto& p=*points[k];
+                    if(!freeNode(p))continue;
+                    p.m_x+=correction*p.m_im;
+                    sweep::clip(p.m_v,normal);
+                }
+            }
+        };
+        auto vertices=[&](){
+            for(int j=0;j<size() && budget>0;j++){
+                auto* p=&nodes[j];
+                if(freeNode(*p))sample(&p,1);
+            }
+        };
+        if(!candidates.empty()) {
+            vertices();
+            const float minSpan2=9*margin*margin;
+            // Real links include rope segments. Ignore auxiliary bending links.
+            for(int i=0;i<int(surfaceEdges.size()) && budget>0;i++) {
+                auto& edge=surfaceEdges[i];
+                btSoftBody::Node* p[]={&nodes[edge.first],&nodes[edge.second]};
+                if((p[0]->m_x-p[1]->m_x).length2()>minSpan2)sample(p,2);
+            }
+            for(int i=0;i<body->m_faces.size() && budget>0;i++) {
+                auto** p=body->m_faces[i].m_n;
+                if((p[0]->m_x-p[1]->m_x).length2()>minSpan2 ||
+                   (p[1]->m_x-p[2]->m_x).length2()>minSpan2)sample(p,3);
+            }
+            // Interior corrections can move a vertex towards an adjacent collider.
+            vertices();
+        }
+        for(int j=0;j<size();++j)previous[j]=nodes[j].m_x;
+    }
 
     // Bullet's CL_SELF requires generated clusters. PMX also allows self-contact on ropes and
     // cluster-free fabrics. Separate overlapping node pairs before Bullet projects links/contacts.
@@ -123,6 +237,7 @@ struct Fabric {
         flex->m_kLST=btMax(.0001f,bend);
         auto link=[&](int i,int j,bool bending) {
             if ((fixed[i] && fixed[j]) || (x[i]-x[j]).length2()<1e-12f) return;
+            if(!bending)surfaceEdges.emplace_back(i,j);
             b.appendLink(i,j,bending?flex:mat,false);
         };
         bool closed=false, complete=false;
@@ -176,6 +291,7 @@ struct Fabric {
                 }
             }
         }
+        previous=x;
         if (flags&4) {
             // Deterministic local shuffle. Avoid touching a process-wide random generator.
             unsigned state=0x9e3779b9u;
@@ -225,7 +341,7 @@ struct Fabric {
             const float* p=xyz+i*3;
             btVector3 goal(p[0],p[1],p[2]);
             require(goal.length2()<1e9f);
-            if (n.m_im==0 || !((n.m_x-goal).length2()<64.f) || !(n.m_v.length2()<10000.f)) {
+            if (raised || n.m_im==0 || !((n.m_x-goal).length2()<64.f) || !(n.m_v.length2()<10000.f)) {
                 n.m_x=n.m_q=goal;
                 n.m_v.setZero(); n.m_vn.setZero(); n.m_f.setZero();
             } else if (!body->m_pose.m_bframe && body->m_cfg.kMT>0) {
@@ -257,7 +373,7 @@ struct Fabric {
     }
 
     int hits() const {
-        int count=0;
+        int count=terrainHits;
         for(int i=0;i<body->m_rcontacts.size();++i) {
             const auto* obj=body->m_rcontacts[i].m_cti.m_colObj;
             if (obj && obj->getUserIndex()==-2) count++;

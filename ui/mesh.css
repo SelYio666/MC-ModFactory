@@ -52,3 +52,15 @@
 .meshSetup{gap:12px}
 .meshDrop{padding:13px 8px}
 @media(min-width:1021px) and (max-height:880px){.meshCanvas{height:32vh}.meshHeader{margin-bottom:12px}.meshSetup{gap:10px}}
+
+.meshLiveBar{display:flex;align-items:center;flex-wrap:wrap;gap:7px;font-size:12px}
+.meshLiveBar label{display:flex;align-items:center;gap:6px;margin-right:5px;color:var(--green);cursor:pointer}
+.meshLiveBar input,.meshFallback input{margin:0;accent-color:var(--green);width:15px;height:15px}
+.meshLiveBar button{font-size:12px;padding:0 11px;min-height:29px;border-radius:6px}
+.meshLiveBar output{color:var(--muted);margin-left:auto;font:12px var(--mono);overflow-wrap:anywhere}
+.meshTop{flex-wrap:wrap;gap:5px}
+.meshTop strong{overflow-wrap:anywhere}
+#meshStatus{letter-spacing:.5px;font-size:12px}
+.meshSetup label.meshFallback{align-items:center;flex-direction:row}
+.meshStage .meshCanvas{height:clamp(260px,38vh,480px)}
+@media(max-width:600px){.meshLiveBar output{width:100%;text-align:right}.meshLiveBar button{padding:0 8px}}

@@ -1,6 +1,6 @@
-# V2.7 多 AI 生产中心
+# V2.8 多 AI 生产中心
 
-本地版本 2.7.0。适配 Minecraft Java 1.21.1、NeoForge 21.1.268 和 JDK 21。基于 V2.4 RC 的 580ae98 独立开发，内含 toolchain。本版没有发布命令。
+本地版本 2.8.0。适配 Minecraft Java 1.21.1、NeoForge 21.1.268 和 JDK 21。基于 V2.4 RC 的 580ae98 独立开发，内含 toolchain。本版没有发布命令。
 
 ## 第一次使用
 

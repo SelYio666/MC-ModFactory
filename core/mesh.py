@@ -10,7 +10,7 @@ import zipfile
 
 from .pixels import png
 from .pmx_mesh import read_mesh
-from .texture_resolver import pick_texture
+from .texture_resolver import TextureIndex
 from .schema import require, identifier, read, unique
 from .textures import check_png, SIGNATURE
 
@@ -108,19 +108,36 @@ def convert(files, q, existing=None):
         mesh = read_mesh(files[pmx], q.get('height',1.8))
         mesh.update(version=2, animations={})
         warnings.extend(mesh.pop('warnings'))
-        for i, pair in enumerate(mesh['names']):
-            if any(n.lower().strip() in ('右手首','hand_r','r_hand','right_hand','right wrist') for n in pair):
-                mesh['grip'] = i
-                break
+        from .mmd_match import right_hand
+        grip = right_hand(mesh['names'])
+        if grip is not None:
+            mesh['grip'] = grip
         cache = {}
+        repair = q.get('repair',False)
+        overrides = q.get('texture_map',{})
+        require(type(repair) is bool and isinstance(overrides,dict) and len(overrides)<=256
+                and all(isinstance(k,str) and isinstance(v,str) and k and v for k,v in overrides.items()),
+                '贴图映射应为原贴图名到包内路径的 JSON 对象')
+        refs = {mat['texture'] for mat in mesh['materials'] if mat['texture']}
+        candidates = [name for name in files if name.lower().endswith(SUFFIXES[2:])]
+        require(set(overrides)<=refs and set(overrides.values())<=set(candidates),'贴图映射的名称或包内路径不存在')
+        index = TextureIndex(candidates)
+        reported = set()
         for mat in mesh['materials']:
             ref = mat['texture'] if mat['count'] else ''
             path = None
             if ref:
-                path = pick_texture(ref, pmx, list(files))
-            if ref and path is None:
-                require(q.get('fallback') is True, f'贴图未找到 {ref}。请一并上传，或允许缺图时使用材质色。')
-                warnings.append('改用材质色 · '+ref[:160])
+                if ref in overrides:
+                    path, reason = overrides[ref], '指定映射'
+                else:
+                    path,reason = index.resolve(ref,pmx,repair)
+                if ref not in reported:
+                    reported.add(ref)
+                    if path is None:
+                        require(repair or q.get('fallback') is True, f'贴图未找到 {ref}。请一并上传，或允许缺图时使用材质色。')
+                        warnings.append('改用材质色 · '+ref[:160]+' · 包内无匹配图片')
+                    elif reason and (repair or ref in overrides):
+                        warnings.append(f'贴图修复 · {reason} · {ref[:110]} → {path[:150]}')
             if path not in cache:
                 data = texture(files[path],path) if path else WHITE
                 key = hashlib.sha256(data).hexdigest()[:24]+'.png'
@@ -299,7 +316,7 @@ def dispatch(studio, folder, q):
         else:
             mesh, images, notes = convert(files,q,old)
         require(digest(folder)==q['rev'],'转换期间项目已更改')
-        notes.sort(key=lambda note: not note.startswith('改用材质色'))
+        notes.sort(key=lambda note: not note.startswith(('改用材质色','贴图修复')))
         token = uuid.uuid4().hex
         raw = pack(mesh,images)
         # Independent tabs can preview different roles. Bound memory and expire oldest first.
@@ -336,7 +353,12 @@ def dispatch(studio, folder, q):
         motions = mesh['animations']
         clip = motions.get(q.get('clip')) or motions.get('idle') or next(iter(motions.values()),None)
         from .mmd import preview_data
-        report['view'] = dict(morphs=preview_data(mesh,lookup),points=points,faces=faces,bones=mesh['bones'],clip=clip,sampled=stride>1)
+        from .live_preview import topology
+        simulation = topology(mesh,lookup,points)
+        report['view'] = dict(morphs=preview_data(mesh,lookup),points=points,faces=faces,
+                              bones=mesh['bones'],clip=clip,sampled=stride>1,simulation=simulation,
+                              grants=mesh.get('grants',[]),
+                              names=[[s[:96] for s in pair] for pair in mesh.get('names',[])])
     return dict(report=report,token=token)
 
 
@@ -346,6 +368,7 @@ def cli(root, a):
     folder = studio.folder(a.id)
     q = dict(action='mesh_preview',mid=a.id,role=a.role,rev=digest(folder),no_view=True,
              clip=a.clip,model=a.model,motion=a.motion,height=a.height,fallback=a.fallback,demo=a.demo,
+             repair=a.repair_textures,texture_map=read(a.texture_map) if a.texture_map else {},
              engine=a.engine,terrain=a.terrain,solverIterations=a.iterations,
              physics=a.physics,enableIk=a.ik,enableExpressions=a.expressions,cloth=a.cloth,
              static=a.static,motion_only=a.motion_only,aliases=read(a.aliases) if a.aliases else {})

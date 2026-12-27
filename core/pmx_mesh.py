@@ -121,6 +121,39 @@ def _materials(r, width, encoding, faces):
     return materials, labels
 
 
+def _ordered_grants(grants, warnings):
+    """The renderer applies grants in one pass. Resolve the source first,
+    even when PMX stores a child first or assigns equal deformation layers.
+    Rotation and translation are independent, including in feedback loops.
+    """
+    result = []
+    for channel, label in ((3, '旋转'), (4, '位移')):
+        pending = {g[0]:g for g in sorted(grants, key=lambda g:g[-1]) if g[channel] and g[2]}
+        gain = {}
+        for start in list(pending):
+            chain, positions = [], {}
+            i = start
+            while i in pending:
+                positions[i] = len(chain)
+                row = pending.pop(i)
+                chain.append(row)
+                i = row[1]
+            if i in positions:
+                length = len(chain)-positions[i]
+                warnings.append(f'骨骼 {i} 所在的 {length} 条附加{label}构成循环，已跳过循环部分。')
+                del chain[positions[i]:]
+            for index, source, amount, _, _, layer in reversed(chain):
+                if channel == 4:
+                    # Avoid compounding PMX weights into non-finite float positions.
+                    bound = 1 + abs(amount) * gain.get(source, 1)
+                    if bound > 1e9:
+                        warnings.append(f'骨骼 {index} 的附加位移逐级放大过多，已跳过此变换。')
+                        continue
+                    gain[index] = bound
+                result.append([index, source, amount, int(channel==3), int(channel==4), layer])
+    return result
+
+
 def _bones(r, width, encoding, vertices, warnings):
     count = r.u32()
     require(1 <= count <= 2048, 'PMX 骨骼数应为 1–2048')
@@ -185,7 +218,7 @@ def _bones(r, width, encoding, vertices, warnings):
             path.add(i)
             i = bones[i][0]
         done.update(path)
-    return bones, names, sorted(ik,key=lambda x:(x["after"],x["layer"])), sorted(grants,key=lambda x:x[-1])
+    return bones, names, sorted(ik,key=lambda x:(x["after"],x["layer"])), _ordered_grants(grants, warnings)
 
 
 def _fit(vertices, bones, height):
