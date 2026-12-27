@@ -107,7 +107,8 @@ class Binding(unittest.TestCase):
     def setUp(self):
         temp=tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.root=Path(temp.name)
+        # Use the same canonical temp root as Studio, even when Windows gives TMP a short name.
+        self.root=Path(temp.name).resolve()
         self.folder=self.root/'projects/sunmint'
         self.folder.mkdir(parents=True)
         shutil.copyfile(ROOT/'projects/sunmint/project.json',self.folder/'project.json')
