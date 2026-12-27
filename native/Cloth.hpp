@@ -24,7 +24,119 @@ struct Fabric {
 
     std::vector<btVector3> previous;
     std::vector<const sweep::Collider*> candidates;
+    struct Probe { const sweep::Collider* object; float minSpan2; };
+    std::vector<Probe> probes;
     int terrainHits=0;
+
+    static bool freeNode(const btSoftBody::Node& p) {return p.m_im>0 && !p.m_battach;}
+
+    // A small driver can pass between every vertex, midpoint and centroid.
+    // Its narrow cross section matters even when its swept AABB is very long.
+    static float probeSpan(const sweep::Collider& obj, float margin) {
+        const auto* shape=obj.body->getCollisionShape();
+        float r;
+        if(shape->getShapeType()==BOX_SHAPE_PROXYTYPE) {
+            auto h=static_cast<const btBoxShape*>(shape)->getHalfExtentsWithMargin();
+            // Skip broad walls and floors, which already have dense node coverage.
+            r=std::max(std::min(h.x(),h.y()),std::min(std::max(h.x(),h.y()),h.z()));
+        } else if(shape->getShapeType()==CAPSULE_SHAPE_PROXYTYPE) {
+            r=static_cast<const btCapsuleShape*>(shape)->getRadius();
+        } else r=static_cast<const btSphereShape*>(shape)->getRadius();
+        return 2*(r+margin);
+    }
+
+    // Estimate when the object centre crosses the moving face (or passes closest
+    // to a rope segment). Reuse the resulting material coordinates at both ends
+    // of the sweep. Only an actual shape test may generate a correction.
+    void probe(btSoftBody::Node* const* p, int count, float margin, float minSpan2, int& budget) {
+        auto& nodes=body->m_nodes;
+        btVector3 a[3],b[3];
+        for(int i=0;i<count;++i) {
+            a[i]=previous[p[i]-&nodes[0]];
+            b[i]=p[i]->m_x;
+        }
+        float span2=0;
+        for(int i=0;i<count;++i) {
+            int j=(i+1)%count;
+            span2=std::max({span2,(a[i]-a[j]).length2(),(b[i]-b[j]).length2()});
+        }
+        if(span2<=minSpan2)return;
+        sweep::Bounds area(a[0],b[0]);
+        for(int i=1;i<count;++i) {
+            area.lo.setMin(a[i]);area.lo.setMin(b[i]);
+            area.hi.setMax(a[i]);area.hi.setMax(b[i]);
+        }
+        const btVector3 pad(margin,margin,margin);
+        area.lo-=pad;area.hi+=pad;
+        for(const auto& item:probes) {
+            if(--budget<0)return;
+            const auto& obj=*item.object;
+            if(span2<=item.minSpan2 || !obj.bounds.overlaps(area))continue;
+            const auto& from=obj.from.getOrigin();
+            const auto& to=obj.to.getOrigin();
+            btVector3 start=from-a[0], finish=to-b[0];
+            auto edge=a[1]-a[0];
+            float t=0;
+            if(count==3) {
+                auto n0=edge.cross(a[2]-a[0]);
+                auto n1=(b[1]-b[0]).cross(b[2]-b[0]);
+                if(n0.length2()<1e-18f || n1.length2()<1e-18f)continue;
+                // Interpolate signed volumes. For parallel node trajectories the
+                // volume varies linearly even when adjacent contacts tilt a face.
+                float d0=start.dot(n0), d1=finish.dot(n1);
+                if(btFabs(d0-d1)>1e-16f)t=std::clamp(d0/(d0-d1),0.f,1.f);
+            } else {
+                auto offset=start.cross(edge), delta=(finish-start).cross(edge);
+                if(delta.length2()>1e-18f)t=std::clamp(-offset.dot(delta)/delta.length2(),0.f,1.f);
+            }
+            btVector3 x[3];
+            for(int i=0;i<count;++i)x[i]=a[i].lerp(b[i],t);
+            auto centre=from.lerp(to,t);
+            float w[3]={};
+            if(count==3) {
+                auto n=(x[1]-x[0]).cross(x[2]-x[0]);
+                if(n.length2()<1e-18f)continue;
+                w[1]=(centre-x[0]).cross(x[2]-x[0]).dot(n)/n.length2();
+                w[2]=(x[1]-x[0]).cross(centre-x[0]).dot(n)/n.length2();
+                w[0]=1-w[1]-w[2];
+            }
+            if(count==2 || std::min({w[0],w[1],w[2]})<0) {
+                // Outside the triangle, use the closest point on its boundary.
+                float best=SIMD_INFINITY;
+                for(int i=0;i<(count==2?1:3);++i) {
+                    int j=(i+1)%count;
+                    const auto e=x[j]-x[i], offset=centre-x[i];
+                    if(e.length2()<1e-16f)continue;
+                    float u=std::clamp(offset.dot(e)/e.length2(),0.f,1.f);
+                    float d=(offset-e*u).length2();
+                    if(d>=best)continue;
+                    best=d;
+                    w[0]=w[1]=w[2]=0;
+                    w[i]=1-u;w[j]=u;
+                }
+            }
+            btVector3 origin(0,0,0),end(0,0,0),normal;
+            float inv=0,maxInv=0;
+            for(int i=0;i<count;++i) {
+                origin+=a[i]*w[i];end+=b[i]*w[i];
+                if(w[i]<=0 || !freeNode(*p[i]))continue;
+                inv+=w[i]*p[i]->m_im;
+                maxInv=btMax(maxInv,p[i]->m_im);
+            }
+            const auto original=end;
+            if(inv<=0 || !obj.project(origin,end,margin,normal))continue;
+            if(obj.terrain())++terrainHits;
+            // Translate a fast-hit patch together so the obstacle cannot tip
+            // through it. Limit leverage near a fixed vertex or anchored edge.
+            const auto correction=(end-original)/btMax(inv,.5f*maxInv);
+            for(int i=0;i<count;++i) {
+                if(w[i]<=0 || !freeNode(*p[i]))continue;
+                b[i]=p[i]->m_x+=correction*p[i]->m_im;
+                sweep::clip(p[i]->m_v,normal);
+                area.lo.setMin(b[i]-pad);area.hi.setMax(b[i]+pad);
+            }
+        }
+    }
 
     // Adding a slab can create a new collider around a resting node before the
     // player's new position arrives. The underside of that slab is an internal
@@ -72,17 +184,24 @@ struct Fabric {
         }
         area.lo-=pad;area.hi+=pad;
         candidates.clear();
+        probes.clear();
+        float minProbe2=SIMD_INFINITY;
         for(const auto& obj:objects) {
             if(!obj.bounds.overlaps(area)||!obj.accepts(*body))continue;
             const auto& omitted=body->m_collisionDisabledObjects;
             if(omitted.findLinearSearch(obj.body)!=omitted.size())continue;
             candidates.push_back(&obj);
+            const float span=probeSpan(obj,margin);
+            if(span*span<(area.hi-area.lo).length2()) {
+                probes.push_back({&obj,span*span});
+                minProbe2=btMin(minProbe2,span*span);
+            }
         }
 
         // Test an interior sample and distribute the normal correction using
         // inverse mass. Pins and rigid anchors are never displaced.
-        auto freeNode=[](const btSoftBody::Node& p){return p.m_im>0 && !p.m_battach;};
         int budget=2000000;
+        int probeBudget=200000;
         auto sample=[&](btSoftBody::Node* const* points,int count) {
             btVector3 start(0,0,0),end(0,0,0);
             float inv=0;
@@ -122,11 +241,14 @@ struct Fabric {
                 auto& edge=surfaceEdges[i];
                 btSoftBody::Node* p[]={&nodes[edge.first],&nodes[edge.second]};
                 if((p[0]->m_x-p[1]->m_x).length2()>minSpan2)sample(p,2);
+                if(!body->m_faces.size() && probeBudget>0 && !probes.empty())
+                    probe(p,2,margin,minProbe2,probeBudget);
             }
             for(int i=0;i<body->m_faces.size() && budget>0;i++) {
                 auto** p=body->m_faces[i].m_n;
                 if((p[0]->m_x-p[1]->m_x).length2()>minSpan2 ||
                    (p[1]->m_x-p[2]->m_x).length2()>minSpan2)sample(p,3);
+                if(probeBudget>0 && !probes.empty())probe(p,3,margin,minProbe2,probeBudget);
             }
             // Interior corrections can move a vertex towards an adjacent collider.
             vertices();

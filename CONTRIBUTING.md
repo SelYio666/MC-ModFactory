@@ -36,6 +36,8 @@
 
 ```sh
 python -B -X utf8 -m unittest discover -s tests -v
+# Node.js 20+ 用于预览数学与光栅化测试，运行工作台无需安装
+node --test tests/ik.test.js tests/skin.test.js tests/renderer.test.js
 python -B -X utf8 tools/package.py --check
 python -B -X utf8 tools/stress.py --generate-only
 python -B -X utf8 factory.py setup --online

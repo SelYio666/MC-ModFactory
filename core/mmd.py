@@ -59,10 +59,11 @@ def _surface(mesh, material):
     return set(mesh['indices'][start:start+count])
 
 
-def merge_motion(mesh, clip, data, aliases):
+def merge_motion(mesh, clip, data, aliases, *, diagnostics=None):
+    """Optionally collect unresolved bone tracks without putting UI data in the mesh."""
     from .vmd_motion import read_bones
     from .mmd_sections import motion_extras
-    anim, notes = read_bones(data,mesh['names'],mesh['scale'],aliases,allow_empty=True)
+    anim, notes = read_bones(data,mesh['names'],mesh['scale'],aliases,allow_empty=True,diagnostics=diagnostics)
     controllers = {chain['controller'] for chain in mesh['ik']} if mesh.get('version')==2 else None
     extra, warnings = motion_extras(data,mesh.get('morphs',[]),mesh['names'],aliases,controllers=controllers)
     notes.extend(warnings)

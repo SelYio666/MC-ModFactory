@@ -29,16 +29,16 @@ def read_motion(
     data: bytes,
     names: list[list[str]],
     scale: float,
-    aliases: dict[str, str] | None = None, *, allow_empty=False,
+    aliases: dict[str, str] | None = None, *, allow_empty=False, diagnostics=None,
 ) -> tuple[dict, list[str]]:
     """Keep the bone-only public API while validating every trailing section."""
     from .mmd_sections import motion_extras
-    anim, notes = read_bones(data, names, scale, aliases, allow_empty=allow_empty)
+    anim, notes = read_bones(data, names, scale, aliases, allow_empty=allow_empty, diagnostics=diagnostics)
     motion_extras(bytes(data), [], names, aliases)
     return anim, notes
 
 
-def read_bones(data, names, scale, aliases, *, allow_empty):
+def read_bones(data, names, scale, aliases, *, allow_empty, diagnostics=None):
     """Decode bone records. Callers also validate the model and auxiliary tables."""
     if not isinstance(data, (bytes, bytearray, memoryview)):
         raise ValueError("VMD 数据必须是字节串")
@@ -56,7 +56,8 @@ def read_bones(data, names, scale, aliases, *, allow_empty):
     warnings: list[str] = []
     matcher = NameMatcher(names, aliases=aliases)
     frames_by_bone: dict[int, dict[int, list[float]]] = {}
-    owners, unmatched, conflicts = {}, set(), set()
+    owners, unmatched, conflicts = {}, {}, set()
+    missing_keys, repeated = set(), set()
     blocked = set()
     overwritten = 0
     for record_number, record in enumerate(
@@ -94,10 +95,11 @@ def read_bones(data, names, scale, aliases, *, allow_empty):
         match = matcher.resolve(raw_name)
         bone_index = match.index
         if bone_index is None:
-            if match.source not in unmatched:
-                unmatched.add(match.source)
-                detail = f'（{match.detail}）' if match.detail else ''
-                warnings.append(f'未匹配的 VMD 骨骼：{match.source}{detail}')
+            label = raw_name.split(b'\0', 1)[0]
+            unmatched[label] = match
+            if (label, frame) in missing_keys:
+                repeated.add(label)
+            missing_keys.add((label, frame))
             continue
 
         # Never interleave two unrelated source tracks. Prefer an explicit
@@ -132,10 +134,22 @@ def read_bones(data, names, scale, aliases, *, allow_empty):
         # Only nonlinear interpolation needs the VMD control bytes. Keep old linear keys compact.
         if any(curve[i]!=curve[i+4] or curve[i+8]!=curve[i+12] for i in range(4)):
             keys[frame].extend(min(b,127) for b in curve[:16])
+    for label, match in unmatched.items():
+        reason = match.detail
+        if label in repeated:
+            reason += '，同帧有多条同名记录，请在源文件中区分骨名后重新导出'
+        elif match.candidates:
+            reason += '，请指定 PMX 名或 #下标'
+        elif len(label) == matcher.width and not match.priority:
+            reason += '，骨名已满 15 字节，可能被截断'
+        warnings.append(f'未匹配的 VMD 骨骼：{match.source}（{reason}）')
+        if diagnostics is not None:
+            diagnostics.append(dict(source=match.source, reason=reason,
+                                    candidates=[dict(index=i, names=list(names[i])) for i in match.candidates]))
     if conflicts:
         warnings.append(f'{len(conflicts)} 根骨骼有多条源轨，已优先使用明确映射或完整名称。'
                         f'其中 {len(blocked)} 根同优先级冲突，已跳过。')
-    for priority, kind in ((2, '截断名'), (1, '标准骨名')):
+    for priority, kind in ((2, '截断名'), (1, '标准骨名或命名空间')):
         fixed = [o.source for i, o in owners.items() if o.priority == priority and i not in blocked]
         if fixed:
             warnings.append(f'按{kind}自动匹配 {len(fixed)} 根骨骼，含 ' + '、'.join(fixed[:4]))

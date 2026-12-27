@@ -16,6 +16,18 @@ else:
 ROOT = Path(__file__).resolve().parents[1]
 
 
+# Coordinates are in blocks, matching the converted mesh. The same boxes feed
+# Bullet and the viewport. Never accept geometry from a frame request.
+_FLOOR = [-128,-8,-128,128,0,128]
+TERRAINS = {
+    'flat': [_FLOOR],
+    'slab': [_FLOOR, [-.95,0,-1.34,.05,.5,-.34]],
+    'stairs': [_FLOOR, [-.95,0,-1.34,.05,.5,-.34], [-.95,.5,-1.34,.05,1,-.84]],
+    'wall': [_FLOOR, [.72,0,-.86,.97,1.5,.14]],
+    'none': []
+}
+
+
 def topology(mesh, lookup, points):
     """Rendering can skip triangles. Keep the full cloth graph and every pin."""
     mode = mesh.get('physics','full')
@@ -45,7 +57,8 @@ def topology(mesh, lookup, points):
                             pins=[local[j] for j in item['pins']],
                             anchors=[[b,local[j],k] for b,j,k in item['anchors']]))
     return dict(engine=mesh.get('engine','bullet'), iterations=mesh.get('solverIterations',14),
-                boxes=[[-128,-8,-128,128,0,128]] if mesh.get('terrain',True) else [],
+                boxes=TERRAINS['flat'] if mesh.get('terrain',True) else [],
+                terrains=TERRAINS if mesh.get('terrain',True) else {'none':[]},
                 bodies=bodies,joints=mesh.get('joints',[]),soft=fabrics)
 
 
@@ -99,9 +112,12 @@ class PreviewPool:
         require(type(steps) is int and 0<=steps<=6, '模拟步数无效')
         with self.lock:
             require(isinstance(key,str) and key in self.entries,'预览已过期，请重新转换')
-            spec, proc = self.entries.pop(key)
+            spec, proc = self.entries[key]
+            terrain = q.get('terrain', 'flat' if spec['boxes'] else 'none')
+            require(isinstance(terrain,str) and terrain in spec['terrains'], '预览地形无效')
+            del self.entries[key]
             try:
-                packet = dict(poses=q['poses'],nodes=q['nodes'],steps=steps)
+                packet = dict(poses=q['poses'],nodes=q['nodes'],steps=steps,terrain=terrain)
                 if proc is None or proc.poll() is not None:
                     self._stop(proc)
                     # Keep at most two native engines alive. Other tabs can resume.
@@ -142,6 +158,7 @@ def _worker():
             time.sleep(.5)
         os._exit(1)
     threading.Thread(target=watchdog,daemon=True).start()
+    terrain = None
     world = None
     try:
         _, digest = checked_binary(ROOT)
@@ -149,12 +166,13 @@ def _worker():
         for line in sys.stdin.buffer:
             deadline = time.monotonic()+10
             q = json.loads(line)
-            if world is None or q.get('reset'):
+            if world is None or q.get('reset') or terrain!=q['terrain']:
                 if world is None:
                     spec = q['spec']
                 else:
                     world.close()
-                world = World(library, spec)
+                terrain = q['terrain']
+                world = World(library, dict(spec, boxes=spec['terrains'][terrain]))
             result = world.frame(q['poses'],q['nodes'],q['steps'])
             result['hash'] = digest
             print(json.dumps(result,allow_nan=False,separators=(',',':')),flush=True)

@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 from core.toolchain import wrapper_files
 from core.schema import require
 
-NAME = 'MC-ModFactory-2.8.0'
+NAME = 'MC-ModFactory-2.9.0'
 FILES = ROOT/'tools'/'release-files.txt'
 
 
@@ -58,6 +58,7 @@ def collect():
              'tests/motion/AdvancedCheck.java','tests/motion/BulletCheck.java','tests/motion/SoftCheck.java','tests/motion/TerrainCheck.java','tests/test_bullet.py','tools/lan/Check-Run.ps1','tools/lan/Prepare-Server.ps1','tools/lan/README.md',
              'MESH.md','core/mesh.py','core/pmx_mesh.py','core/starbud.py','core/texture_resolver.py',
              'core/vmd_motion.py','templates/FactoryMesh.java','tests/test_pmx_mesh.py','tests/test_mesh.py',
+             'ui/preview_ik.js','ui/preview_skin.js','ui/renderer.js',
              'ui/mesh.js','ui/mesh.css','core/roles.py','templates/FactoryRoles.java','templates/FactoryRoleClient.java',
              'templates/FactorySkinMixin.java','templates/FactoryPoseMixin.java','templates/FactorySmokeRoles.java',
              'examples/tide.character.json','examples/ember.character.json','ui/hero.js',

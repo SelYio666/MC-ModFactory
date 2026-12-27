@@ -40,7 +40,15 @@ function meshView(preferred){
   </section>
   <section class="meshPanel meshStage">
    <div class="meshTop"><strong id="meshLabel">读取网格中…</strong><span id="meshStatus" class="meshEyebrow">准备预览</span></div>
-   <div class="meshCanvas"><canvas aria-label="网格与实时物理预览" id="meshCanvas"></canvas><small>拖动旋转 · 材质色预览</small></div>
+   <div class="meshCanvas"><canvas aria-label="网格与实时物理预览" id="meshCanvas"></canvas><small>拖动旋转 · 滚轮缩放</small>
+    <output id="meshMaps"></output></div>
+   <div class="meshLayers" aria-label="仅调整预览">
+    <label><input type="checkbox" id="meshShowMap" checked>贴图</label>
+    <label><input type="checkbox" id="meshSolve" checked>IK</label>
+    <label><input type="checkbox" id="meshDeform" checked>SDEF / QDEF</label>
+    <label><input type="checkbox" id="meshRig">骨架</label>
+    <select id="meshTerrain" aria-label="地形碰撞预览"><option value="flat">平地</option><option value="slab">半砖</option><option value="stairs">楼梯</option><option value="wall">墙面</option><option value="none">无地形</option></select>
+   </div>
    <div class="meshLiveBar"><label><input type="checkbox" id="meshLive" checked>实时物理</label>
     <button type="button" id="meshHop">跳跃</button><button type="button" id="meshStop">急停</button><button type="button" id="meshReset">复位</button>
     <output id="meshMeter">等待模型</output></div>
@@ -156,8 +164,8 @@ async function meshAction(act){
 // Small orthographic viewport. Skin the sampled triangles without external libraries.
 function meshPreview(data,expressions){
  const canvas=$('#meshCanvas'),ctx=canvas.getContext('2d'),seek=$('#meshSeek'),toggle=$('#meshPause');
- const {clip,bones,points,faces}=data, duration=clip?.duration||0;
- let angle=.32,last=0,clock=0,playing=duration>0&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const {clip,bones,points}=data, duration=clip?.duration||0;
+ let angle=.56,pitch=.16,zoom=1,last=0,clock=0,playing=duration>0&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
  const order=[],done=new Set();
  while(order.length<bones.length){
   const prev=order.length;
@@ -214,29 +222,37 @@ function meshPreview(data,expressions){
  const valid=()=>canvas.isConnected&&canvas===$('#meshCanvas')&&canvas.dataset.draw===id;
  const id=canvas.dataset.draw=String(meshEpoch);
  const check=$('#meshLive');
- let changed=true,stress='',age=0,revision=0;
+ let frame=null,changed=true,stress='',age=0,revision=0;
+ const before=data.ik.filter(c=>!c.after),after=data.ik.filter(c=>c.after);
+ const solve=$('#meshSolve'),advanced=$('#meshDeform'),maps=$('#meshShowMap'),rig=$('#meshRig');
+ const drawMesh=meshRenderer(ctx,data,()=>{changed=true;},valid);
+ for(const [ctrl,available] of [[maps,!!Object.keys(data.textures).length],[solve,!!data.ik.length],[advanced,!!Object.keys(data.deform).length]]){
+  ctrl.checked=available;ctrl.disabled=!available;
+ }
+ rig.checked=false;
+ rig.onchange=maps.onchange=()=>{changed=true;};
+ solve.onchange=advanced.onchange=$('#meshTerrain').onchange=()=>reset();
  const pausedByDefault=matchMedia('(prefers-reduced-motion: reduce)').matches;
  if(live.has&&!pausedByDefault)playing=true;
  function reset(){
-  revision++;live.clear();stress='';age=0;last=0;changed=true;
+  revision++;frame=null;live.clear();stress='';age=0;last=0;changed=true;
  }
  function impulse(name){
   reset();stress=name;playing=true;
  }
  $('#meshHop').onclick=()=>impulse('hop');
  $('#meshStop').onclick=()=>impulse('stop');
- $('#meshReset').onclick=()=>{clock=0;reset();};
+ $('#meshReset').onclick=()=>{clock=0;angle=.56;pitch=.16;zoom=1;reset();};
  check.onchange=()=>{reset();if(check.checked)playing=true;};
  toggle.disabled=!duration&&!live.has;
  seek.disabled=!duration;
  toggle.onclick=()=>{playing=!playing;last=0;changed=true;};
  seek.oninput=()=>{playing=false;clock=Number(seek.value)*duration;reset();};
  canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId);
- canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){angle+=e.movementX*.012;changed=true;}};
- const render=async(dt)=>{
+ canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){angle+=e.movementX*.012;pitch=Math.min(1.2,Math.max(-.7,pitch+e.movementY*.01));changed=true;}};
+ canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.4,Math.min(5,zoom*Math.exp(-e.deltaY*.001)));changed=true;};
+ const animate=async(dt)=>{
   const current=revision;
-  const W=Math.max(1,Math.round(canvas.clientWidth*1.5)),H=Math.max(1,Math.round(canvas.clientHeight*1.5));
-  const factor=Math.min(W*.38/bounds[0],H*.76/bounds[1]),cs=Math.cos(angle),sn=Math.sin(angle);
   const transforms=[];
   const move=[0,0,0];
   if(stress==='hop')move[1]=Math.max(0,4*age*(.54-age))*Math.min(1,bounds[1]/1.8);
@@ -260,34 +276,44 @@ function meshPreview(data,expressions){
   for(const i of order){
    const [p,x,y,z]=bones[i],f=anim[i];
    const parent=transforms[p]||{r:[0,0,0,1],s:move};
-   const r=multiply(parent.r,f.slice(4)),origin=rot(parent.r,x+f[1],y+f[2],z+f[3]),pivot=rot(r,x,y,z);
+   const r=multiply(parent.r,f.slice(4)),norm=Math.hypot(...r)||1;
+   for(let j=0;j<4;j++)r[j]/=norm;
+   const origin=rot(parent.r,x+f[1],y+f[2],z+f[3]),pivot=rot(r,x,y,z);
    transforms[i]={r,s:origin.map((v,j)=>v+parent.s[j]-pivot[j])};
   }
+  const run=chains=>solve.checked&&chains.length?solveMeshIk(bones,order,transforms,chains,clip?.ikSwitch,clock):0;
+  const active=run(before);
   const delta=expressionOffsets();
-  function skin(p,i){
-   const [u,v,w0]=delta[i]||[0,0,0];
-   let x=0,y=0,z=0;
-   for(let j=3;j<11;j+=2){
-    const w=p[j+1];if(!w)continue;
-    const {r,s}=transforms[p[j]],t=rot(r,p[0]+u,p[1]+v,p[2]+w0);
-    x+=(t[0]+s[0])*w;y+=(t[1]+s[1])*w;z+=(t[2]+s[2])*w;
-   }
-   return [x,y,z];
-  }
+  const skin=(p,i)=>skinMeshPoint(p,advanced.checked?data.deform[i]:null,transforms,delta[i]);
   const raw=points.map(skin);
   const applyCloth=await live.frame(transforms,raw,order,dt);
   if(!valid()||current!==revision)return;
-  const posed=applyCloth&&data.simulation.bodies.length?points.map(skin):raw;
+  const late=run(after);
+  solve.title=solve.disabled?'当前模型未启用 IK':'当前启用 '+(active+late)+' / '+data.ik.length+' 条链';
+  canvas.dataset.ik=String(active+late);
+  const posed=late||applyCloth&&data.simulation.bodies.length?points.map(skin):raw;
   if(applyCloth)applyCloth(posed);
+  frame={posed,move,transforms};
+ };
+ const render=async(dt)=>{
+  // A camera move, resize or texture load must not update a paused cloth simulation.
+  if(!frame||dt>0)await animate(dt);
+  if(!frame||!valid())return;
+  const {posed,move,transforms}=frame;
+  const W=Math.max(1,Math.round(canvas.clientWidth*1.5)),H=Math.max(1,Math.round(canvas.clientHeight*1.5));
+  const factor=zoom*Math.min(W*.38/bounds[0],H*.76/bounds[1]),cs=Math.cos(angle),sn=Math.sin(angle);
   if(canvas.width!==W)canvas.width=W;
   if(canvas.height!==H)canvas.height=H;
-  ctx.clearRect(0,0,W,H);
+  const cp=Math.cos(pitch),sp=Math.sin(pitch);
   const project=([x,y,z])=>{
    x-=move[0];
    const d=z*cs-x*sn;
-   return [W/2+(x*cs+z*sn)*factor,H*.485-(y-bounds[1]/2-d*.12)*factor,d+y*.12];
+   return [W/2+(x*cs+z*sn)*factor,H*.485-((y-bounds[1]/2)*cp-d*sp)*factor,d*cp+y*sp];
   };
-  if(live.ground&&check.checked){
+  const boxes=live.boxes();
+  drawMesh(posed.map(project),boxes,project,factor,maps.checked);
+  if(boxes.length){
+   ctx.save();ctx.globalCompositeOperation='destination-over';
    const unit=bounds[1]/7;
    ctx.lineWidth=1;ctx.strokeStyle='#428b7870';ctx.beginPath();
    for(let i=-6;i<=6;i++)for(const axis of [0,1]){
@@ -297,18 +323,26 @@ function meshPreview(data,expressions){
     const b=project([move[0]+(axis?q:x),0,axis?x:q]);
     ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);
    }
-   ctx.stroke();
+   ctx.stroke();ctx.restore();
   }
-  const v=posed.map(project);
-  const depth=f=>v[f[0]][2]+v[f[1]][2]+v[f[2]][2];
-  faces.sort((a,b)=>depth(a)-depth(b));
-  for(const [a,b,c,r,g,blue,alpha] of faces){
-   const A=v[a],B=v[b],C=v[c],x=B[0]-A[0],y=B[1]-A[1],z=(B[2]-A[2])*factor;
-   const u=C[0]-A[0],h=C[1]-A[1],d=(C[2]-A[2])*factor;
-   const nx=y*d-z*h,ny=z*u-x*d,nz=x*h-y*u;
-   const light=255*(.66+.34*Math.abs((ny*.6+nx*.36-nz*.7)/(Math.hypot(nx,ny,nz)||1)));
-   ctx.fillStyle=ctx.strokeStyle='rgba('+[r*light,g*light,blue*light,alpha].join(',')+')';
-   ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.lineTo(C[0],C[1]);ctx.closePath();ctx.fill();ctx.lineWidth=.75;ctx.stroke();
+  if(rig.checked){
+   const joints=bones.map(([,x,y,z],i)=>{
+    const {r,s}=transforms[i];
+    return project(rot(r,x,y,z).map((v,k)=>v+s[k]));
+   });
+   ctx.save();ctx.lineWidth=2;ctx.strokeStyle='#bbffffbf';ctx.beginPath();
+   for(const i of order){
+    const parent=bones[i][0];
+    if(parent<0)continue;
+    ctx.moveTo(...joints[parent].slice(0,2));ctx.lineTo(...joints[i].slice(0,2));
+   }
+   ctx.stroke();
+   const handles=new Set(data.ik.map(c=>c.controller));
+   joints.forEach(([x,y],i)=>{
+    ctx.fillStyle=handles.has(i)?'#ffac46':'#62f3d1';
+    ctx.beginPath();ctx.arc(x,y,handles.has(i)?6:2.6,0,Math.PI*2);ctx.fill();
+   });
+   ctx.restore();
   }
   $('#meshTime').textContent=duration?clock.toFixed(2)+' / '+duration.toFixed(2)+' s':'静态姿势';
   toggle.textContent=playing?'暂停':'播放';seek.value=clock/(duration||1);

@@ -114,7 +114,7 @@ function apply(data){
 }
 async function load(id){
  const data=await api('load',{mid:id});
- apply(data);$('#search').value='';closed=new Set(P.weapons.length?['items','blocks','recipes','armor','mobs']:[]);
+ apply(data);$('#meshTab').disabled=false;$('#search').value='';closed=new Set(P.weapons.length?['items','blocks','recipes','armor','mobs']:[]);
  if(P.characters.length)closed.add('weapons');
  select('home');
 }

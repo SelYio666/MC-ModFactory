@@ -136,6 +136,33 @@ class Binding(unittest.TestCase):
                 self.call('apply',**{'token':job['token'],**args})
         self.assertEqual(before,digest(self.folder))
 
+    def test_preview_channels_follow_draw_indices(self):
+        from core.starbud import demo_files
+        files = demo_files()
+        model, images, _ = mesh.convert(files,{})
+        view = self.call('preview',demo=True)['report']['view']
+        self.assertEqual(view['ik'], model['ik'])
+        self.assertEqual(len(view['uv']),len(view['points']))
+        self.assertEqual(len(view['deform']),len(model['deform']))
+        key = view['materials'][8][4]
+        self.assertEqual(base64.b64decode(view['textures'][key]), files['solar.png'])
+        self.assertEqual(set(view['textures']), {key})
+        for i, (a,b,c,k) in enumerate(view['faces']):
+            self.assertEqual(view['materials'][k][4],model['materials'][k]['texture'])
+            for pos,j in enumerate((a,b,c)):
+                original = model['indices'][3*i+pos]
+                v = model['vertices'][original]
+                self.assertEqual(view['points'][j],v[:3]+v[8:])
+                self.assertEqual(view['uv'][j],v[6:8])
+                self.assertEqual(view['deform'].get(j),model['deform'].get(str(original)))
+        self.bind()
+        current=self.call('current')['report']['view']
+        self.assertEqual(current['textures'],view['textures'])
+        self.assertEqual(current['deform'],view['deform'])
+        off=self.call('preview',settings_only=True,enableIk=False,terrain=False)['report']['view']
+        self.assertEqual(off['ik'],[])
+        self.assertEqual(off['simulation']['terrains'],{'none':[]})
+
     def test_settings_only_preserves_actions(self):
         with self.assertRaises(ValueError):
             self.call('preview',settings_only=True)

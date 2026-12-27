@@ -4,6 +4,10 @@ function meshDynamics(data, rot, mul) {
  const spec=data.simulation,session=data.session,buttons=['#meshHop','#meshStop','#meshReset'];
  const status=$('#meshStatus'),meter=$('#meshMeter'),enabled=$('#meshLive');
  const has=!!spec,ground=!!spec?.boxes.length;
+ const terrain=$('#meshTerrain');
+ terrain.disabled=!ground;
+ terrain.value=ground?'flat':'none';
+ const boxes=()=>enabled.checked?(spec?.terrains[terrain.value]||[]):[];
  const inv=([x,y,z,w])=>[-x,-y,-z,w];
  const plus=(a,b)=>a.map((v,i)=>v+b[i]),minus=(a,b)=>a.map((v,i)=>v-b[i]);
  const apply=(tr,v)=>plus(rot(tr.r,...v),tr.s);
@@ -15,6 +19,7 @@ function meshDynamics(data, rot, mul) {
  function label(message){status.textContent=message;}
  enabled.disabled=!has;enabled.checked=has;
  const display=()=>{
+  terrain.disabled=!ground||!enabled.checked;
   for(const b of buttons)$(b).disabled=!has||!enabled.checked;
   label(!has?'动作预览':!enabled.checked?'物理暂停':native?'Bullet 3.26 · 实时':'浏览器近似模拟');
   status.title=warning||(!native&&has?'弹簧与布料网格近似，游戏效果以所选引擎为准':'');
@@ -28,12 +33,27 @@ function meshDynamics(data, rot, mul) {
  const fixed=spec?.soft.map(f=>new Set(f.pins));
  // Lightweight Verlet approximation for non-native hosts and Java-target projects.
  function estimate(poses,nodes,n){
-  const step=(p,goal,floor,k)=>{
+  const scenery=boxes();
+  // In fallback mode, project points out through the nearest box face.
+  function project(x,margin){
+   for(let i=0;i<x.length;i+=3)for(const box of scenery){
+    let axis=-1,best=Infinity;
+    for(let j=0;j<3;j++){
+     const a=box[j]-margin-x[i+j],b=box[j+3]+margin-x[i+j];
+     if(a>=0||b<=0){axis=-1;break;}
+     const shift=-a<b?a:b;
+     if(Math.abs(shift)<Math.abs(best)){best=shift;axis=i+j;}
+    }
+    if(axis!==-1)x[axis]+=best;
+   }
+  }
+  const step=(p,goal,margin,k)=>{
    for(let i=0;i<goal.length;i++){
     const pos=p.x[i],v=(pos-p.last[i])*.973;
-    p.x[i]=Math.max(i%3===1?floor:-Infinity,pos+v+(goal[i]-pos)*k-(i%3===1 ? .002725 : 0));
+    p.x[i]=pos+v+(goal[i]-pos)*k-(i%3===1 ? .002725 : 0);
     p.last[i]=pos;
    }
+   project(p.x,margin);
   };
   const init=x=>({x:[...x],last:[...x]});
   const target=ctl.flatMap(i=>poses.slice(i*7,i*7+3));
@@ -58,11 +78,11 @@ function meshDynamics(data, rot, mul) {
   const result=[...poses];
   for(let s=0;s<n;s++){
    local.ticks++;
-   step(local.b,target,ground?0:-Infinity,.07);
+   step(local.b,target,0,.07);
    local.cloth.forEach((p,i)=>{
     const goal=nodes[i],f=spec.soft[i],pins=fixed[i],x=p.x;
-    const floor=ground?Math.max(.001,f.margin):-Infinity;
-    step(p,goal,floor,.002);
+    const margin=Math.max(.001,f.margin);
+    step(p,goal,margin,.002);
     for(let j=0;j<3;j++){
      for(const [u,v,len] of p.edges){
       const dx=x[u]-x[v],dy=x[u+1]-x[v+1],dz=x[u+2]-x[v+2];
@@ -70,7 +90,7 @@ function meshDynamics(data, rot, mul) {
       x[u]-=f*dx;x[u+1]-=f*dy;x[u+2]-=f*dz;
       x[v]+=f*dx;x[v+1]+=f*dy;x[v+2]+=f*dz;
      }
-     for(let k=1;k<x.length;k+=3)x[k]=Math.max(floor,x[k]);
+     project(x,margin);
      for(const k of pins)for(let d=k*3;d<k*3+3;d++)x[d]=p.last[d]=goal[d];
     }
    });
@@ -92,7 +112,7 @@ function meshDynamics(data, rot, mul) {
   let response;
   if(native){
    try{
-    response=await api('physics_frame',{session,steps,poses,nodes,reset});
+    response=await api('physics_frame',{session,steps,poses,nodes,reset,terrain:terrain.value});
    }catch(e){
     if(dead)return;
     native=false;reset=true;warning='Bullet 预览不可用，已改用浏览器近似模拟。'+e.message;
@@ -132,7 +152,7 @@ function meshDynamics(data, rot, mul) {
    });
   };
  }
- return {frame,has,ground,clear(){generation++;reset=true;local=null;display();},dispose(){
+ return {frame,has,boxes,clear(){generation++;reset=true;local=null;display();},dispose(){
   if(!dead&&session)api('physics_release',{session}).catch(()=>{});
   dead=true;
  }};

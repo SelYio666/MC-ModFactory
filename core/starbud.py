@@ -7,7 +7,7 @@ import math
 import struct
 
 
-def demo() -> tuple[bytes, bytes]:
+def demo(*, textured=False) -> tuple[bytes, bytes]:
     pack = struct.pack
     def text(s):
         b = s.encode('utf-8')
@@ -141,12 +141,17 @@ def demo() -> tuple[bytes, bytes]:
     indices = [i for batch in batches for i in batch]
     assert len(indices)//3 < 2000 and len(vertices) < 65536
     pmx += pack('<i', len(indices)) + pack(f'<{len(indices)}H', *indices)
-    pmx += pack('<ii', 0, len(palette))  # No textures.
+    pmx += pack('<i', int(textured))
+    if textured:
+        pmx += text('solar.png')
+        palette[8] = ('Solar ribbon', (1., 1., 1.))
+    pmx += pack('<i', len(palette))
     for (name, rgb), batch in zip(palette, batches):
         pmx += text(name) + text(name)
         pmx += pack('<4f3ff3fB', *rgb, 1., .16, .19, .18, 12.,
                     *(v*.65 for v in rgb), 0x0e)
-        pmx += pack('<4ffbbBBB', .04, .10, .12, 1., .6, -1, -1, 0, 1, 0)
+        diffuse = 0 if textured and name=='Solar ribbon' else -1
+        pmx += pack('<4ffbbBBB', .04, .10, .12, 1., .6, diffuse, -1, 0, 1, 0)
         pmx += text('') + pack('<i', len(batch))
     pmx += pack('<i', len(bones))
     for name, parent, pivot in bones:
@@ -211,6 +216,25 @@ def demo() -> tuple[bytes, bytes]:
     for frame,enabled in ((0,1),(45,0),(65,1)):
         vmd += pack('<IBI',frame,1,1)+fixed('HandIK',20)+pack('<B',enabled)
     return bytes(pmx), vmd
+
+
+def demo_files():
+    from .pixels import png
+
+    # A non-square UV reference. Gold selvedge, diamonds, contrasting tip.
+    def weave(x, y):
+        u = abs(x - 15.5)
+        d = u + abs(y % 32 - 15.5)
+        if u >= 14 or y in (113, 114, 122, 123) or d in (10, 11):
+            rgb = (255, 206, 74)
+        elif d <= 5 or 114 < y < 122:
+            rgb = (18, 100, 99)
+        else:
+            rgb = (246, 74 + (y // 4 % 2)*12, 29)
+        return bytes((*rgb, 255))
+
+    model, motion = demo(textured=True)
+    return {'starbud.pmx':model, 'idle.vmd':motion, 'solar.png':png(32,128,weave)}
 
 
 if __name__ == '__main__':

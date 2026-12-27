@@ -256,7 +256,7 @@ def summary(mesh, images, warnings):
 def dispatch(studio, folder, q):
     from .studio import digest, atomic
     from .mmd import configure
-    from .starbud import demo
+    from .starbud import demo_files
     project = read(folder/'project.json')
     role = next((r for r in project.get('characters',[]) if r['id']==q.get('role')),None)
     require(role,'请先新建角色或选择已有角色')
@@ -291,8 +291,7 @@ def dispatch(studio, folder, q):
         require(not settings or not any(q.get(k) for k in ('demo','motion_only','files','static')),
                 '调整模拟设置时请勿指定新模型或动作')
         if q.get('demo') is True:
-            pmx, vmd = demo()
-            files = {'starbud.pmx':pmx, 'idle.vmd':vmd}
+            files = demo_files()
         elif settings:
             require(role.get('mesh'), '请先绑定模型')
             files = {}
@@ -336,10 +335,22 @@ def dispatch(studio, folder, q):
         report['legacy'] = mesh['version']==1
         # Only send a bounded local viewport to the browser. Conversion always keeps all faces.
         idx = mesh['indices']
-        stride = max(1, (len(idx)//3+5999)//6000)
+        stride = max(1, (len(idx)//3+47999)//48000)
         faces, points, lookup = [], [], {}
         offset = 0
+        materials, textures = [], {}
+        budget = 24*MB
         for mat in mesh['materials']:
+            texture_id = mat['texture']
+            if texture_id not in textures and images[texture_id]!=WHITE:
+                data = images[texture_id]
+                if len(data)<=budget:
+                    textures[texture_id] = base64.b64encode(data).decode('ascii')
+                    budget -= len(data)
+                else:
+                    textures[texture_id] = None
+            surface = len(materials)
+            materials.append([*mat['rgba'],texture_id])
             for i in range(offset,offset+mat['count'],3*stride):
                 ids = []
                 for j in idx[i:i+3]:
@@ -348,14 +359,20 @@ def dispatch(studio, folder, q):
                         v = mesh['vertices'][j]
                         points.append([*v[:3],*v[8:]])
                     ids.append(lookup[j])
-                faces.append([*ids,*mat['rgba']])
+                faces.append([*ids,surface])
             offset += mat['count']
         motions = mesh['animations']
         clip = motions.get(q.get('clip')) or motions.get('idle') or next(iter(motions.values()),None)
         from .mmd import preview_data
         from .live_preview import topology
         simulation = topology(mesh,lookup,points)
+        deform = mesh.get('deform',{})
+        # topology can append unseen cloth vertices. Remap all indexed channels last.
         report['view'] = dict(morphs=preview_data(mesh,lookup),points=points,faces=faces,
+                              uv=[mesh['vertices'][i][6:8] for i in lookup],
+                              deform={j:deform[str(i)] for i,j in lookup.items() if str(i) in deform},
+                              ik=mesh.get('ik',[]) if mesh.get('enableIk',True) else [],
+                              materials=materials,textures=textures,
                               bones=mesh['bones'],clip=clip,sampled=stride>1,simulation=simulation,
                               grants=mesh.get('grants',[]),
                               names=[[s[:96] for s in pair] for pair in mesh.get('names',[])])

@@ -99,6 +99,7 @@ native/README.md
 native/Sweep.hpp
 native/build.py
 native/check_cloth.py
+native/check_complex.py
 native/check_fast.py
 native/check_native.py
 native/factorybullet.dll
@@ -147,6 +148,7 @@ templates/FactoryTerrain.java
 templates/build.gradle
 templates/mods.toml
 templates/settings.gradle
+tests/ik.test.js
 tests/motion/AdvancedCheck.java
 tests/motion/BulletCheck.java
 tests/motion/DynamicsCheck.java
@@ -154,6 +156,8 @@ tests/motion/IkCheck.java
 tests/motion/SkinningCheck.java
 tests/motion/SoftCheck.java
 tests/motion/TerrainCheck.java
+tests/renderer.test.js
+tests/skin.test.js
 tests/test_advanced.py
 tests/test_ai_inputs.py
 tests/test_ai_studio.py
@@ -166,6 +170,7 @@ tests/test_factory.py
 tests/test_interchange.py
 tests/test_live_preview.py
 tests/test_matching28.py
+tests/test_matching29.py
 tests/test_mesh.py
 tests/test_mmd_sections.py
 tests/test_models.py
@@ -284,9 +289,12 @@ ui/logo.svg
 ui/mesh.css
 ui/mesh.js
 ui/physics.js
+ui/preview_ik.js
+ui/preview_skin.js
 ui/production.css
 ui/production.js
 ui/relay.js
+ui/renderer.js
 ui/studio.css
 ui/studio.js
 ui/style.css

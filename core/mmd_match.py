@@ -13,23 +13,28 @@ def normalize(name):
 def _lexicon():
     table = {}
     for names in (
-        ('全ての親', '全親', 'root', 'motherbone', '全亲'),
-        ('センター', 'center', 'centre', '中心'), ('グルーブ', 'groove'),
+        ('全ての親', '全親', 'root', 'motherbone', '全亲', '总亲', '總親'),
+        ('センター', 'center', 'centre', '中心', '中心骨'), ('グルーブ', 'groove'),
         ('腰', 'waist'), ('上半身', 'upperbody'), ('上半身2', 'upperbody2'),
         ('上半身3', 'upperbody3'), ('下半身', 'lowerbody'),
-        ('首', 'neck', '脖子'), ('頭', '头', 'head'), ('両目', '双眼', 'eyes')
+        ('首', 'neck', '脖子', '颈', '頸'), ('頭', '头', 'head'),
+        ('両目', '双眼', '雙眼', 'eyes', 'botheyes')
     ):
         for label in names:
             table[label] = names[0]
     for side, long, short in (('左', 'left', 'l'), ('右', 'right', 'r')):
         for jp, variants in (
-            ('目', ('eye', '眼')), ('肩', ('shoulder',)),
-            ('腕', ('arm', 'upperarm', '上臂')), ('ひじ', ('elbow', '肘', 'lowerarm', 'forearm')),
-            ('腕捩', ('armtwist', '腕捻')), ('手捩', ('wristtwist', '手捻')),
-            ('手首', ('wrist', 'hand', '手腕')), ('足', ('leg', 'upperleg', 'thigh', '大腿')),
-            ('ひざ', ('knee', '膝', 'lowerleg', '小腿')), ('足首', ('ankle', 'foot', '脚踝')),
-            ('つま先', ('toe', 'toes', '脚尖')), ('足ik', ('legik', 'footik', 'ikleg')),
-            ('つま先ik', ('toeik', 'iktoe')), ('足ik親', ('legikparent', 'legikp')),
+            ('目', ('eye', '眼')), ('肩', ('shoulder', '肩膀')),
+            ('肩p', ('shoulderp',)), ('肩c', ('shoulderc',)),
+            ('腕', ('arm', 'upperarm', '上臂')), ('ひじ', ('elbow', '肘', '手肘', '前臂', 'lowerarm', 'forearm')),
+            ('手首', ('wrist', 'hand', '手腕')), ('足', ('leg', 'upperleg', 'upleg', 'thigh', '大腿')),
+            ('ひざ', ('knee', '膝', '膝盖', '膝蓋', 'lowerleg', 'calf', '小腿')),
+            ('足首', ('ankle', 'foot', '脚踝', '腳踝')),
+            ('つま先', ('toe', 'toes', '脚尖', '腳尖')), ('足先ex', ('toe2', 'toeex')),
+            ('足d', ('legd',)), ('ひざd', ('kneed', '膝d')), ('足首d', ('ankled',)),
+            ('足ik', ('legik', 'footik', 'ikleg', 'ikfoot', '脚ik', '腳ik')),
+            ('つま先ik', ('toeik', 'iktoe', '脚尖ik', '腳尖ik')),
+            ('足ik親', ('legikparent', 'legikp', 'footikparent', '足ik亲', '脚ik亲', '腳ik親')),
         ):
             target = side + jp
             table[target] = target
@@ -39,28 +44,43 @@ def _lexicon():
                         table[suffix + variant] = table[variant + suffix] = target
                 else:
                     table[side + variant] = target
-        for finger, english, digits in (
-            ('親指','thumb','012'), ('人指','index','123'), ('中指','middle','123'),
-            ('薬指','ring','123'), ('小指','little','123'),
+        # Keep joint numbers literal. Rigs disagree on where the thumb starts.
+        for part, variants, english, digits in (
+            ('腕捩', ('腕捻', '臂扭转', '臂扭轉'), ('armtwist',), ('', '1', '2', '3')),
+            ('手捩', ('手捻', '手扭转', '手扭轉'), ('wristtwist',), ('', '1', '2', '3')),
+            ('親指', ('拇指', '大拇指'), ('thumb',), '012'),
+            ('人指', ('人差指', '人差し指', '食指'), ('index', 'indexfinger', 'handindex'), '123'),
+            ('中指', (), ('middle', 'middlefinger', 'handmiddle'), '123'),
+            ('薬指', ('无名指', '無名指'), ('ring', 'ringfinger', 'handring'), '123'),
+            ('小指', ('小拇指',), ('little', 'pinky', 'littlefinger', 'handpinky'), '123'),
         ):
             for digit in digits:
-                target = side + finger + digit
-                table[target] = target
-                if finger == '人指':
-                    table[side + '人差指' + digit] = target
-                for suffix in (short, long):
-                    table[suffix + english + digit] = table[english + digit + suffix] = target
+                target = side + part + digit
+                for variant in (part, *variants):
+                    table[side + variant + digit] = target
+                for word in english:
+                    for suffix in (short, long):
+                        table[suffix + word + digit] = table[word + digit + suffix] = target
+                        table[word + suffix + digit] = target
     return table
 
 
 _ANATOMY = _lexicon()
 
 
-def _semantic(key):
-    # Namespace separators are explicit. Never infer a role from an arbitrary
-    # trailing word (e.g. an equipment handle called "sword_hand_R").
-    local = re.split('[:|]', key)[-1]
-    return _ANATOMY.get(re.sub(r'[ ._\-]', '', local))
+_SEPARATORS = re.compile(r'[:|/\\：｜／＼]')
+
+
+def _split(key):
+    # Never infer a role from an arbitrary suffix such as "sword_hand_R".
+    path = _SEPARATORS.split(key)
+    return tuple(part.strip() for part in path[:-1] if part.strip()), path[-1].strip()
+
+
+def _semantic(local):
+    local = re.sub(r'^bip0*1[ ._\-]+', '', local)
+    local = re.sub(r'[ ._\-]', '', local)
+    return _ANATOMY.get(re.sub(r'(?<!\d)0([0-3])(?!\d)', r'\1', local))
 
 
 def spellings(field, width):
@@ -103,6 +123,7 @@ class Match(NamedTuple):
     source: str
     priority: int
     detail: str = ''
+    candidates: tuple[int, ...] = ()
 
 
 def _register(table, key, index):
@@ -113,11 +134,11 @@ def _register(table, key, index):
         candidates.append(index)
 
 
-def _select(indices, source, priority):
-    if len(indices) == 1:
-        return Match(indices[0], source, priority)
-    examples = '、'.join('#' + str(i) for i in indices)
-    return Match(None, source, priority, f'候选不唯一，含 {examples}，请指定 PMX 名或 #下标')
+def _display(pair):
+    def compact(label):
+        label = ' '.join(label.split())
+        return label if len(label) <= 56 else label[:30] + '…' + label[-24:]
+    return ' / '.join(dict.fromkeys(compact(label) for label in pair if label.strip()))
 
 
 class NameMatcher:
@@ -126,38 +147,86 @@ class NameMatcher:
         self.width = width
         self.aliases = _aliases(aliases)
         self.full, self.prefix, self.semantic = {}, {}, {}
-        self.indices = set()
+        self.local, self.scoped, self.local_prefix = {}, {}, {}
+        self.scopes = set()
+        self.prefix_labels = {}
+        self.pairs = {}
+        self.anatomy = anatomy
         self.cache = {}
         for i, pair in enumerate(pairs):
             if eligible is not None and i not in eligible:
                 continue
             if not isinstance(pair, (list, tuple)) or not all(isinstance(n, str) for n in pair):
                 raise ValueError(f'无效的 PMX 名称数组，下标 {i}')
-            self.indices.add(i)
+            self.pairs[i] = pair
             for name in pair:
                 key = normalize(name)
                 if not key:
                     continue
                 _register(self.full, key, i)
-                role = _semantic(key) if anatomy else None
-                if role:
-                    _register(self.semantic, role, i)
-                for codec in ('cp932', 'gbk'):
-                    try:
-                        raw = name.encode(codec)
-                    except UnicodeEncodeError:
-                        continue
-                    if len(raw) > width:
-                        short = raw[:width]
-                        _register(self.prefix, short, i)
-                        try:
-                            label = short.decode(codec)
-                        except UnicodeDecodeError:
-                            # Some exporters stop before splitting a character.
-                            short = short[:-1]
-                            label = short.decode(codec)
-                            _register(self.prefix, short, i)
-                        _register(self.prefix, (len(short), normalize(label)), i)
+                self._prefixes(self.prefix, name, i)
+                if anatomy:
+                    scope, local = _split(key)
+                    role = _semantic(local)
+                    if role:
+                        _register(self.semantic, role, i)
+                        if scope:
+                            _register(self.scoped, (scope, 'role', role), i)
+                    if local:
+                        _register(self.local, local, i)
+                        if scope:
+                            self.scopes.add(scope)
+                            _register(self.scoped, (scope, 'local', local), i)
+                            # Slice original bytes before folding case or character width.
+                            self._prefixes(self.local_prefix, _SEPARATORS.split(name)[-1].strip(), i)
+
+    def _prefixes(self, table, name, index):
+        for codec in ('cp932', 'gbk'):
+            try:
+                raw = name.encode(codec)
+            except UnicodeEncodeError:
+                continue
+            if len(raw) <= self.width:
+                continue
+            short = raw[:self.width]
+            _register(table, short, index)
+            try:
+                label = short.decode(codec)
+            except UnicodeDecodeError:
+                # Exporters can drop a split character or retain its lead byte.
+                label = short[:-1].decode(codec)
+                _register(table, (short[-1], normalize(label), 'split'), index)
+                self.prefix_labels.setdefault(short, label)
+                short = short[:-1]
+                _register(table, short, index)
+            self.prefix_labels.setdefault(short, label)
+            _register(table, (len(short), normalize(label)), index)
+
+    def _select(self, indices, source, priority):
+        if len(indices) == 1:
+            return Match(indices[0], source, priority)
+        examples = '、'.join('#' + str(i) for i in indices)
+        labels = '，'.join(f'#{i} {_display(self.pairs[i])}' for i in indices)
+        return Match(None, source, priority, f'候选不唯一，含 {examples}（{labels}）', tuple(indices))
+
+    def _lookup(self, table, keys, priority):
+        # Both CP932 and GBK may decode cleanly. An equal-strength match to a
+        # different indexed label is ambiguous, independent of codec order.
+        found = {}
+        for name, key in keys:
+            for index in table.get(key, ()):
+                found.setdefault(index, name)
+        if found:
+            indices = list(found)[:3]
+            return self._select(indices, found[indices[0]], priority)
+
+    def _truncated(self, table, field, complete, cut):
+        if field in table:
+            # A final lead byte can be significant even when undecodable.
+            return self._select(table[field], self.prefix_labels[field], 2)
+        keys = [(name, (len(field), normalize(name))) for name in complete]
+        keys.extend((name, (field[-1], normalize(name), 'split')) for name in cut)
+        return self._lookup(table, keys, 2)
 
     def resolve(self, field):
         field = field.split(b'\0', 1)[0]
@@ -167,36 +236,49 @@ class NameMatcher:
 
     def _resolve(self, field):
         complete, cut = spellings(field, self.width)
+        manual = {}
         for name in complete + cut:
             target = self.aliases.get(normalize(name))
             if target is None:
                 continue
             if re.fullmatch(r'#[0-9]{1,4}', target):
                 index = int(target[1:])
-                if index in self.indices:
-                    return Match(index, name, 4)
-            elif target in self.full:
-                return _select(self.full[target], name, 4)
-            return Match(None, name, 4, '别名目标不存在')
-        for name in complete:
-            exact = self.full.get(normalize(name))
-            if exact:
-                return _select(exact, name, 3)
+                indices = [index] if index in self.pairs else []
+            else:
+                indices = self.full.get(target, ())
+            if not indices:
+                return Match(None, name, 4, '别名目标不存在')
+            for index in indices:
+                manual.setdefault(index, name)
+        if manual:
+            first = next(iter(manual))
+            return self._select(list(manual)[:3], manual[first], 4)
+        keys = [(name, normalize(name)) for name in complete]
+        result = self._lookup(self.full, keys, 3) or self._truncated(self.prefix, field, complete, cut)
+        if result:
+            return result
+        if self.anatomy:
+            scoped, scoped_roles, locals_, roles = [], [], [], []
+            for name, key in keys:
+                scope, local = _split(key)
+                role = _semantic(local)
+                # If the named rig exists, don't borrow another rig's bones.
+                if scope in self.scopes:
+                    scoped.append((name, (scope, 'local', local)))
+                    scoped_roles.append((name, (scope, 'role', role)))
+                elif role:
+                    roles.append((name, role))
+                elif local:
+                    locals_.append((name, local))
+            result = (self._lookup(self.scoped, scoped, 1)
+                      or self._lookup(self.scoped, scoped_roles, 1)
+                      or self._lookup(self.local, locals_, 1)
+                      or self._truncated(self.local_prefix, field, complete, cut)
+                      or self._lookup(self.semantic, roles, 1))
+            if result:
+                return result
         display = (complete or cut)[0].strip() or '<空>'
-        # Preserve the byte count so short accidental substrings cannot match.
-        # Prefer the actual bytes for a cut lead byte; a decoded prefix has
-        # already lost that last byte's disambiguating information.
-        if field in self.prefix:
-            return _select(self.prefix[field], display, 2)
-        for name in complete:
-            prefix = self.prefix.get((len(field), normalize(name)))
-            if prefix:
-                return _select(prefix, name, 2)
-        for name in complete:
-            semantic = self.semantic.get(_semantic(normalize(name)))
-            if semantic:
-                return _select(semantic, name, 1)
-        return Match(None, display, 0)
+        return Match(None, display, 0, '没有对应名称')
 
 
 def right_hand(names):

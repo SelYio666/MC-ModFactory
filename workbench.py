@@ -8,7 +8,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from core.studio import Studio, ROOT, pretty, require
 
 WEB = ROOT/'ui'
-PAGES = {'/physics.js':('physics.js','text/javascript'), '/mesh.js':('mesh.js','text/javascript'), '/mesh.css':('mesh.css','text/css'), '/production.js':('production.js','text/javascript'), '/production.css':('production.css','text/css'),
+PAGES = {'/renderer.js':('renderer.js','text/javascript'),
+         '/preview_ik.js':('preview_ik.js','text/javascript'), '/preview_skin.js':('preview_skin.js','text/javascript'),
+         '/physics.js':('physics.js','text/javascript'), '/mesh.js':('mesh.js','text/javascript'), '/mesh.css':('mesh.css','text/css'), '/production.js':('production.js','text/javascript'), '/production.css':('production.css','text/css'),
          '/home.js':('home.js','text/javascript'), '/home.css':('home.css','text/css'),
          '/ai.js':('ai.js','text/javascript'), '/ai.css':('ai.css','text/css'), '/relay.js':('relay.js','text/javascript'), '/hero.css':('hero.css','text/css'), '/hero.js':('hero.js','text/javascript'), '/actions.js':('actions.js','text/javascript'), '/arts.css':('arts.css','text/css'), '/arts.js':('arts.js','text/javascript'), '/combat.js':('combat.js','text/javascript'), '/studio.js':('studio.js','text/javascript'), '/viewport.js':('viewport.js','text/javascript'),
          '/studio.css':('studio.css','text/css'), '/': ('index.html','text/html'), '/gear.js':('gear.js','text/javascript'), '/app.js':('app.js','text/javascript'),
@@ -102,7 +104,7 @@ if __name__=='__main__':
     args = ap.parse_args()
     with server(args.port) as http:
         url = 'http://'+http.host+'/'
-        print('MC-ModFactory V2.8   '+url+'\n请保留此窗口，退出请在工作台中点击电源按钮或按 Ctrl+C。',flush=True)
+        print('MC-ModFactory V2.9   '+url+'\n请保留此窗口，退出请在工作台中点击电源按钮或按 Ctrl+C。',flush=True)
         if not args.no_browser:
             webbrowser.open(url)
         try:

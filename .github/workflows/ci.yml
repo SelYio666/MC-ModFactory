@@ -20,6 +20,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+      - run: node --test tests/ik.test.js tests/skin.test.js tests/renderer.test.js
       - run: python -X utf8 -B -m unittest discover -s tests -v
       - run: python -m pip install -r toolchain/requirements.txt
       - run: python -X utf8 -B -m unittest discover -s toolchain/tools -v

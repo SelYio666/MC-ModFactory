@@ -108,6 +108,19 @@ class Live(unittest.TestCase):
         for i in spec['soft'][0]['pins']:
             self.assertEqual(nodes[0][3*i:3*i+3],r['nodes'][0][3*i:3*i+3])
         self.assertEqual(pool.frame(dict(q,steps=0))['ticks'],180)
+        with self.assertRaisesRegex(ValueError,'地形'):
+            pool.frame(dict(q,terrain='custom',boxes=[[0]*6]))
+        scenes = {}
+        for terrain in ('slab','stairs','wall','none','flat'):
+            t = dict(q,terrain=terrain,steps=6)
+            self.assertEqual(pool.frame(t)['ticks'],0)
+            for _ in range(24):
+                scenes[terrain] = pool.frame(t)
+            self.assertEqual(scenes[terrain]['ticks'],144)
+        self.assertEqual(scenes['none']['clothHits'],0)
+        self.assertGreater(scenes['flat']['clothHits'],0)
+        self.assertGreater(scenes['slab']['clothHits'],0)
+        self.assertNotEqual(scenes['slab']['nodes'],scenes['flat']['nodes'])
         self.assertEqual(pool.frame(dict(q,reset=True))['ticks'],0)
         with self.assertRaises(ValueError):
             pool.frame(dict(q,nodes=[[]]))
