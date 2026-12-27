@@ -93,7 +93,7 @@ def pick(files, key, suffix, required):
 
 
 def convert(files, q, existing=None):
-    from .vmd_motion import read_motion
+    from .mmd import merge_motion, configure
     clip = q.get('clip','idle')
     require(clip in ACTIONS, '动作槽无效')
     warnings = []
@@ -106,7 +106,7 @@ def convert(files, q, existing=None):
     images = {}
     if pmx:
         mesh = read_mesh(files[pmx], q.get('height',1.8))
-        mesh.update(version=1, animations={})
+        mesh.update(version=2, animations={})
         warnings.extend(mesh.pop('warnings'))
         for i, pair in enumerate(mesh['names']):
             if any(n.lower().strip() in ('右手首','hand_r','r_hand','right_hand','right wrist') for n in pair):
@@ -114,7 +114,7 @@ def convert(files, q, existing=None):
                 break
         cache = {}
         for mat in mesh['materials']:
-            ref = mat['texture']
+            ref = mat['texture'] if mat['count'] else ''
             path = None
             if ref:
                 path = pick_texture(ref, pmx, list(files))
@@ -137,12 +137,13 @@ def convert(files, q, existing=None):
         require(isinstance(aliases,dict) and len(aliases)<=2048 and
                 all(isinstance(k,str) and isinstance(v,str) and k and v for k,v in aliases.items()),
                 '骨骼映射必须是 VMD 名到 PMX 名的 JSON 对象')
-        anim, notes = read_motion(files[motion],mesh['names'],mesh['scale'],aliases)
-        mesh['animations'][clip] = anim
-        warnings.extend(notes)
-        warnings.append('保留骨骼位移与四元数。区间使用线性与球面插值，忽略相机、表情与物理。')
-    require(sum(len(t) for a in mesh['animations'].values() for t in a['tracks'].values())<=300000,
-            '角色全部动作合计最多 30 万个关键帧')
+        warnings.extend(merge_motion(mesh,clip,files[motion],aliases))
+    if mesh.get('version')==2:
+        configure(mesh,q)
+    else:
+        warnings.append('这是旧版网格，请重新导入 PMX 才能恢复 SDEF、QDEF、IK、表情与物理参数。')
+    require(sum(len(t) for a in mesh['animations'].values() for key in ('tracks','expressions','ikSwitch')
+                for t in a.get(key,{}).values())<=300000,'角色全部动作合计最多 30 万个关键帧')
     return mesh, images, warnings
 
 
@@ -184,7 +185,7 @@ def unpack(folder, key):
             if name!='mesh.json':
                 require(re.fullmatch('[a-f0-9]{24}\\.png',name) and z.getinfo(name).file_size <= 32*MB, '贴图路径无效')
                 images[name] = check_png(z.read(name),name,mesh=True)
-    require(mesh['version']==1 and all(m['texture'] in images for m in mesh['materials']), '网格缺少贴图')
+    require(mesh['version'] in (1,2) and all(m['texture'] in images for m in mesh['materials']), '网格缺少贴图')
     return mesh, images
 
 
@@ -195,7 +196,27 @@ def resources(folder, role, assets):
     files = {assets+prefix+k:v for k,v in images.items()}
     for material in mesh['materials']:
         material['texture'] = prefix+material['texture']
-    for key in ('names','scale'):
+    if mesh.get('physics') in ('rigid','off'):
+        mesh['soft'] = []
+    if mesh.get('physics')=='off':
+        mesh['bodies'],mesh['joints'] = [],[]
+    if not mesh.get('enableIk',True):
+        mesh['ik'] = []
+        for anim in mesh['animations'].values():
+            anim.pop('ikSwitch',None)
+    if mesh['version']==2:
+        chains = mesh.get('ik',[])
+        mesh['afterIk'] = [chain for chain in chains if chain.get('after')]
+        mesh['ik'] = [chain for chain in chains if not chain.get('after')]
+    if not mesh.get('enableExpressions',True):
+        mesh['morphs'] = []
+        for anim in mesh['animations'].values():
+            anim.pop('expressions',None)
+    for morph in mesh.get('morphs',[]):
+        morph.pop('names',None)
+        if morph['type']==10 and not mesh.get('bodies'):
+            morph['rows'] = []
+    for key in ('names','scale','materialNames'):
         mesh.pop(key,None)
     raw = encoded(mesh)
     require(len(raw)<=64*MB,'游戏模型文件过大')
@@ -204,15 +225,18 @@ def resources(folder, role, assets):
 
 
 def summary(mesh, images, warnings):
-    return dict(vertices=len(mesh['vertices']), triangles=len(mesh['indices'])//3,
+    from .mmd import features
+    return dict(features=features(mesh),vertices=len(mesh['vertices']), triangles=len(mesh['indices'])//3,
                 bones=len(mesh['bones']), materials=len(mesh['materials']), textures=len(images),
-                animations={k:dict(seconds=round(a['duration'],3),tracks=len(a['tracks']),
+                animations={k:dict(seconds=round(a['duration'],3),tracks=len(a['tracks']),expressions=len(a.get('expressions',{})),
+                                    switches=len(a.get('ikSwitch',{})),
                                     keys=sum(len(t) for t in a['tracks'].values()))
                             for k,a in mesh['animations'].items()},warnings=warnings[:25])
 
 
 def dispatch(studio, folder, q):
     from .studio import digest, atomic
+    from .mmd import configure
     from .starbud import demo
     project = read(folder/'project.json')
     role = next((r for r in project.get('characters',[]) if r['id']==q.get('role')),None)
@@ -244,9 +268,15 @@ def dispatch(studio, folder, q):
         token = None
     else:
         require(action=='mesh_preview','未知转换操作')
+        settings = q.get('settings_only') is True
+        require(not settings or not any(q.get(k) for k in ('demo','motion_only','files','static')),
+                '调整模拟设置时请勿指定新模型或动作')
         if q.get('demo') is True:
             pmx, vmd = demo()
             files = {'starbud.pmx':pmx, 'idle.vmd':vmd}
+        elif settings:
+            require(role.get('mesh'), '请先绑定模型')
+            files = {}
         else:
             uploads = q.get('files')
             require(isinstance(uploads,list) and 1<=len(uploads)<=256, '请选择模型、动作或 ZIP')
@@ -258,7 +288,14 @@ def dispatch(studio, folder, q):
         replaced = any(n.lower().endswith('.pmx') for n in files)
         if not replaced and role.get('mesh'):
             old = unpack(folder,role['mesh'])
-        mesh, images, notes = convert(files,q,old)
+            if settings:
+                require(old[0].get('version')==2, '请重新导入原始 PMX，旧版网格不含模拟参数')
+                configure(old[0],q)
+        if settings:
+            mesh, images = old
+            notes = []
+        else:
+            mesh, images, notes = convert(files,q,old)
         require(digest(folder)==q['rev'],'转换期间项目已更改')
         notes.sort(key=lambda note: not note.startswith('改用材质色'))
         token = uuid.uuid4().hex
@@ -273,6 +310,11 @@ def dispatch(studio, folder, q):
     if len(notes)>25:
         report['warnings'].append(f'另有 {len(notes)-25} 项提示未展开，建议检查骨骼匹配和素材完整性。')
     if not q.get('no_view'):
+        labels = mesh.get('materialNames') or ['']*len(mesh['materials'])
+        used = {s['material'] for s in mesh.get('soft',[])}
+        report['surfaces'] = [dict(label=labels[i][:96],faces=m['count']//3,soft=i in used)
+                              for i,m in enumerate(mesh['materials'])]
+        report['legacy'] = mesh['version']==1
         # Only send a bounded local viewport to the browser. Conversion always keeps all faces.
         idx = mesh['indices']
         stride = max(1, (len(idx)//3+5999)//6000)
@@ -291,7 +333,8 @@ def dispatch(studio, folder, q):
             offset += mat['count']
         motions = mesh['animations']
         clip = motions.get(q.get('clip')) or motions.get('idle') or next(iter(motions.values()),None)
-        report['view'] = dict(points=points,faces=faces,bones=mesh['bones'],clip=clip,sampled=stride>1)
+        from .mmd import preview_data
+        report['view'] = dict(morphs=preview_data(mesh,lookup),points=points,faces=faces,bones=mesh['bones'],clip=clip,sampled=stride>1)
     return dict(report=report,token=token)
 
 
@@ -301,6 +344,7 @@ def cli(root, a):
     folder = studio.folder(a.id)
     q = dict(action='mesh_preview',mid=a.id,role=a.role,rev=digest(folder),no_view=True,
              clip=a.clip,model=a.model,motion=a.motion,height=a.height,fallback=a.fallback,demo=a.demo,
+             physics=a.physics,enableIk=a.ik,enableExpressions=a.expressions,cloth=a.cloth,
              static=a.static,motion_only=a.motion_only,aliases=read(a.aliases) if a.aliases else {})
     require(not (a.demo and (a.files or a.motion_only)), '演示请勿同时传入其他文件或仅动作参数')
     require(len(a.files)<=256 and sum(p.stat().st_size for p in a.files)<=192*MB,'输入总量不得超过 192 MiB')

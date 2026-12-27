@@ -5,7 +5,8 @@ All file lookups are left to the asset importer. PMX texture names are opaque he
 import math
 import struct
 
-from toolchain.tools.pmx_reader import _Reader, parse_pmx
+from toolchain.tools.pmx_reader import _Reader
+from .mmd_sections import sections
 from .schema import require
 
 
@@ -23,10 +24,11 @@ def _name(r, encoding):
     return name
 
 
-def _weights(r, width, seen):
+def _weights(r, width, deform, index):
     kind = r.u8()
     require(kind in (0, 1, 2, 3, 4), 'PMX 顶点变形类型无效')
-    seen.add(kind)
+    if kind == 4:
+        deform[str(index)] = [4]
     ids = [r.index(width) for _ in range((1, 2, 4, 2, 4)[kind])]
     if kind == 0:
         weights = (1.0,)
@@ -34,7 +36,7 @@ def _weights(r, width, seen):
         w = r.f32()
         weights = (w, 1 - w)
         if kind == 3:
-            _floats(r, 9)  # SDEF center, R0 and R1
+            deform[str(index)] = [3, *_floats(r, 9)]
     else:
         weights = _floats(r, 4)
     total = sum(weights)
@@ -49,11 +51,11 @@ def _weights(r, width, seen):
     return result + [0, 0.0] * (4 - len(ids))
 
 
-def _vertex(r, width, extra_uv, seen):
+def _vertex(r, width, extra_uv, deform, index):
     x, y, z, nx, ny, nz, u, v = _floats(r, 8)
     if extra_uv:
         _floats(r, extra_uv * 4)
-    weights = _weights(r, width, seen)
+    weights = _weights(r, width, deform, index)
     _floats(r, 1)  # edge scale
     length = math.hypot(nx, ny, nz) or 1.0
     require(max(abs(u), abs(v)) <= 65536, 'PMX 贴图坐标超出范围')
@@ -95,10 +97,10 @@ def _materials(r, width, encoding, faces):
     textures = [_name(r, encoding) for _ in range(size)]
     count = r.u32()
     require(1 <= count <= 256, 'PMX 材质数应为 1–256')
-    materials = []
+    materials, labels = [], []
     for _ in range(count):
-        r.text()
-        r.text()
+        local, english = _name(r, encoding), _name(r, encoding)
+        labels.append(local or english)
         rgba = [min(1., max(0., n)) for n in _floats(r, 4)]
         _floats(r, 7)
         r.u8()
@@ -114,32 +116,36 @@ def _materials(r, width, encoding, faces):
         n = r.u32()
         require(n % 3 == 0 and n <= faces, 'PMX 材质的面索引数无效')
         faces -= n
-        if n:
-            materials.append(dict(count=n, rgba=rgba, texture=textures[texture] if texture >= 0 else ''))
+        materials.append(dict(count=n, rgba=rgba, texture=textures[texture] if texture >= 0 else ''))
     require(faces == 0, 'PMX 材质未覆盖全部面')
-    return materials
+    return materials, labels
 
 
-def _bones(r, width, encoding, vertices):
+def _bones(r, width, encoding, vertices, warnings):
     count = r.u32()
     require(1 <= count <= 2048, 'PMX 骨骼数应为 1–2048')
     require(all(max(v[8::2]) < count for v in vertices), 'PMX 顶点引用的骨骼越界')
-    bones, names = [], []
-    for _ in range(count):
+    bones, names, ik, grants = [], [], [], []
+    for index in range(count):
         names.append([_name(r, encoding), _name(r, encoding)])
         x, y, z = _floats(r, 3)
         parent = r.index(width)
         require(-1 <= parent < count, 'PMX 父骨骼索引越界')
         bones.append([parent, x, y, -z])
-        r.i32()  # deformation layer
+        layer = r.i32()
         flags = r.u16()
         if flags & 1:
             r.index(width)
         else:
             _floats(r, 3)
         if flags & 0x300:
-            r.index(width)
-            _floats(r, 1)
+            source = r.index(width)
+            amount, = _floats(r, 1)
+            require(0 <= source < count and abs(amount)<=100, '附加骨骼越界')
+            if source==index:
+                warnings.append(f'骨骼 {index} 的附加变换引用自己，已跳过这一条附加变换。')
+            else:
+                grants.append([index, source, amount, int(bool(flags&0x100)), int(bool(flags&0x200)), layer])
         if flags & 0x400:
             _floats(r, 3)
         if flags & 0x800:
@@ -147,15 +153,29 @@ def _bones(r, width, encoding, vertices):
         if flags & 0x2000:
             r.i32()
         if flags & 0x20:
-            r.index(width)
-            r.u32()
-            _floats(r, 1)
+            target = r.index(width)
+            loops = r.u32()
+            angle, = _floats(r, 1)
             links = r.u32()
-            require(links <= count, 'PMX IK 链过长')
+            require(0 <= target < count and target != index and 0 < links <= min(count, 128)
+                    and angle >= 0 and loops <= 100000, 'PMX IK 链参数无效')
+            rows, used = [], set()
             for _ in range(links):
-                r.index(width)
-                if r.u8():
-                    _floats(r, 6)
+                link, limited = r.index(width), r.u8()
+                require(0 <= link < count and limited in (0,1), 'PMX IK 连接骨骼越界')
+                require(link not in used, 'PMX IK 链包含重复连接骨骼')
+                used.add(link)
+                row = [link]
+                if limited:
+                    x,y,z,X,Y,Z = _floats(r, 6)
+                    low, high = [-X,-Y,z], [-x,-y,Z]
+                    row.extend(min(a,b) for a,b in zip(low,high))
+                    row.extend(max(a,b) for a,b in zip(low,high))
+                rows.append(row)
+            ik.append(dict(controller=index,target=target,loops=min(loops,128),angle=min(angle,math.pi),
+                           links=rows,layer=layer,after=bool(flags & 0x1000)))
+    # A CCD visit updates the affected sub-chain. Bound worst-case work per frame.
+    require(sum(c['loops']*len(c['links'])**2 for c in ik)<=4_000_000, 'PMX IK 链总迭代开销过高')
     # PMX allows child bones to precede their parents. Do not reorder indices.
     done = {-1}
     for i in range(count):
@@ -165,7 +185,7 @@ def _bones(r, width, encoding, vertices):
             path.add(i)
             i = bones[i][0]
         done.update(path)
-    return bones, names
+    return bones, names, sorted(ik,key=lambda x:(x["after"],x["layer"])), sorted(grants,key=lambda x:x[-1])
 
 
 def _fit(vertices, bones, height):
@@ -184,7 +204,7 @@ def _fit(vertices, bones, height):
             pos = [(x - cx) * scale, (y - y0) * scale, (z - cz) * scale]
             require(max(map(abs, pos)) <= 4096, 'PMX 顶点或骨骼位置超出游戏范围')
             row[offset:offset + 3] = pos
-    return scale
+    return scale, [cx, y0, -cz]
 
 
 def read_mesh(data: bytes, height: float = 1.8) -> dict:
@@ -192,7 +212,8 @@ def read_mesh(data: bytes, height: float = 1.8) -> dict:
     require(type(height) in (int, float) and 0 < height <= 64, 'PMX 游戏身高应大于 0 且不超过 64')
     require(isinstance(data, bytes), '请选择二进制 PMX 文件')
     r = _Reader(data, 'PMX')
-    require(r.bytes(4) == b'PMX ' and round(r.f32(), 3) in (2.0, 2.1), '仅支持 PMX 2.0 或 2.1')
+    magic, version = r.bytes(4), round(r.f32(),3)
+    require(magic == b'PMX ' and version in (2.0, 2.1), '仅支持 PMX 2.0 或 2.1')
     header = r.bytes(r.u8())
     require(len(header) >= 8 and header[0] in (0, 1) and header[1] <= 4
             and all(n in (1, 2, 4) for n in header[2:8]), '无效的 PMX 文件头')
@@ -201,21 +222,21 @@ def read_mesh(data: bytes, height: float = 1.8) -> dict:
         r.text()
     n = r.u32()
     require(1 <= n <= 120000, 'PMX 顶点数应为 1–120000')
-    seen, warnings = set(), []
-    vertices = [_vertex(r, header[5], header[1], seen) for _ in range(n)]
+    deform, warnings = {}, []
+    vertices = [_vertex(r, header[5], header[1], deform, i) for i in range(n)]
     indices = _faces(r, header[2], vertices, warnings)
-    materials = _materials(r, header[3], encoding, len(indices))
-    bones, names = _bones(r, header[5], encoding, vertices)
-    scale = _fit(vertices, bones, height)
-    # Only walk the unbounded inventory reader after checking the mesh limits.
-    # It also validates the PMX tail (morphs through joints) for truncation.
-    inventory = parse_pmx(data, 'PMX')
-    for kind, name in ((3, 'SDEF'), (4, 'QDEF')):
-        if kind in seen:
-            warnings.append(f'{name} 顶点使用线性混合蒙皮 (LBS) 近似。')
+    materials, labels = _materials(r, header[3], encoding, len(indices))
+    bones, names, ik, grants = _bones(r, header[5], encoding, vertices, warnings)
+    scale, origin = _fit(vertices, bones, height)
+    for row in deform.values():
+        # SDEF stores three absolute reference points, including both R vectors.
+        for k in range(1,len(row),3):
+            for axis in range(3):
+                row[k+axis]=(row[k+axis]-origin[axis])*scale*(-1 if axis==2 else 1)
+                require(abs(row[k+axis])<=1e7,'SDEF 基准点越界')
+    tail = sections(r,header,version,scale,origin,len(vertices),len(bones),len(materials))
+    warnings.extend(tail.pop('warnings',[]))
     if header[1]:
-        warnings.append('只使用第一套 UV 坐标。')
-    if any(inventory[k] for k in ('morphs', 'ik_constraints', 'rigid_bodies', 'joints')):
-        warnings.append('形态键、IK 求解与刚体物理未参与蒙皮。')
-    return dict(vertices=vertices, indices=indices, bones=bones, names=names,
-                materials=materials, scale=scale, warnings=warnings)
+        warnings.append('渲染使用第一套 UV，附加 UV 不参与着色。')
+    return dict(vertices=vertices, indices=indices, bones=bones, names=names, deform=deform,
+                ik=ik, grants=grants, materials=materials, materialNames=labels, scale=scale, warnings=warnings, **tail)

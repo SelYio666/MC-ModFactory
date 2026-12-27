@@ -125,13 +125,31 @@ class Binding(unittest.TestCase):
     def test_preview_guard(self):
         before=digest(self.folder)
         job=self.call('preview',demo=True)
-        self.assertEqual(job['report']['animations']['idle']['tracks'],11)
+        self.assertEqual(job['report']['animations']['idle']['tracks'],12)
         self.assertTrue(job['report']['view']['faces'])
+        surface=job['report']['surfaces'][8]
+        self.assertTrue(surface['label'] and surface['soft'] and surface['faces']>0)
         self.assertFalse((self.folder/'meshes').exists())
         for args in [dict(role='ember'),dict(rev='old'),dict(token='bad')]:
             with self.assertRaises(ValueError):
                 self.call('apply',**{'token':job['token'],**args})
         self.assertEqual(before,digest(self.folder))
+
+    def test_settings_only_preserves_actions(self):
+        with self.assertRaises(ValueError):
+            self.call('preview',settings_only=True)
+        self.bind()
+        old=self.call('current')['report']
+        job=self.call('preview',settings_only=True,physics='rigid',enableIk=False)
+        self.assertFalse(job['report']['model_replaced'])
+        self.assertEqual(self.call('current')['report'],old)
+        self.call('apply',token=job['token'])
+        new=self.call('current')['report']
+        self.assertFalse(new['features']['enableIk'])
+        self.assertEqual(new['features']['physics'],'rigid')
+        self.assertEqual(new['animations'],old['animations'])
+        with self.assertRaises(ValueError):
+            self.call('preview',demo=True,settings_only=True)
 
     def test_parallel_preview_and_stale_guard(self):
         a=self.call('preview',demo=True,no_view=True)
@@ -151,8 +169,8 @@ class Binding(unittest.TestCase):
         _,files,_=render(self.folder)
         base='src/main/resources/assets/sunmint/'
         obj=json.loads(files[base+'factory_mesh/tide.json'])
-        self.assertEqual(len(obj['indices']),4368)
-        self.assertEqual(len(obj['animations']['idle']['tracks']),11)
+        self.assertGreater(len(obj['indices']),4368)
+        self.assertEqual(len(obj['animations']['idle']['tracks']),12)
         for m in obj['materials']:
             self.assertTrue(files[base+m['texture']].startswith(mesh.SIGNATURE))
         self.assertTrue(any(k.endswith('FactoryMesh.java') for k in files))

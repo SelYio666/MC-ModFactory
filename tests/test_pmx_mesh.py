@@ -95,7 +95,8 @@ class PmxMesh(unittest.TestCase):
             self.assertEqual(v[8:], [0, 1., 0, 0., 0, 0., 0, 0.] if kind == 0
                              else [0, .25, 1, .75, 0, 0., 0, 0.])
             if kind in (3, 4):
-                self.assertIn('SDEF' if kind == 3 else 'QDEF', ' '.join(mesh['warnings']))
+                self.assertEqual(mesh['deform']['0'][0], kind)
+                self.assertEqual(len(mesh['deform']['0']), 10 if kind==3 else 1)
 
     def test_material_ranges_unsigned_indices_and_untextured_fallback(self):
         sample = _sample(n=132, face=(0, 1, 2, 0, 1, 131), spans=(3, 3), texture=-1, extra_uv=4)

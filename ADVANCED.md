@@ -1,4 +1,4 @@
-# V2.5 多贴图与进阶战技
+# V2.6 多贴图与进阶战技
 
 本页以未切换角色时的武器基础参数为准。启用[独立战斗](RELAY.md)后，当前角色有自己的能量、回能速率和冷却倍率。
 
@@ -12,7 +12,7 @@
 
 ## 游戏内试用
 
-客户端与服务端使用 Minecraft Java 1.21.1、NeoForge 21.1.268，安装同一份 sunmint-2.5.0.jar。不要同时加载多个 sunmint 版本。建议用独立测试世界，开启指令后执行下列命令。
+客户端与服务端使用 Minecraft Java 1.21.1、NeoForge 21.1.268，安装同一份 sunmint-2.6.0.jar。不要同时加载多个 sunmint 版本。建议用独立测试世界，开启指令后执行下列命令。
 
 ~~~text
 /give @s sunmint:dawn_sword
@@ -54,7 +54,7 @@
 
 ## 数据插件字段
 
-插件 API 仍为 1。包含以下新增字段的项目请使用 V2.5。旧项目请复制到新版本下修改。可对照[完整战技对象](examples/aurora.arts.json)或[数据插件](examples/solstice.plugin.json)。
+插件 API 仍为 1。包含以下新增字段的项目请使用 V2.6。旧项目请复制到新版本下修改。可对照[完整战技对象](examples/aurora.arts.json)或[数据插件](examples/solstice.plugin.json)。
 
 | 字段 | 用途 |
 |---|---|

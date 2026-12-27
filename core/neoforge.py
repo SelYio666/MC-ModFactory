@@ -160,7 +160,8 @@ def render(folder):
                ROLE_COOL='',ROLE_LOCK='',ROLE_GATE='',ROLE_GAIN='',DODGE_POSE='',CHARGE_POSE='',ULTIMATE_POSE='')
     if roles:
         from .roles import skin as role_skin, source
-        extra.extend(['FactoryRoles','FactoryRoleClient','FactorySmokeRoles','FactoryRelay','FactoryAvatar','FactoryMesh'])
+        extra.extend(['FactoryRoles','FactoryRoleClient','FactorySmokeRoles','FactoryRelay','FactoryAvatar','FactoryMesh','FactoryMorph','FactorySkinning',
+                      'FactoryDynamics','FactoryCloth','FactoryIk'])
         if not p.get('mobs'):extra.append('FactoryRig')
         ctx['ROLE_DURATION']='FactoryRelay.duration(p,ticks)'
         ctx['ROLE_BANK']='if(FactoryRelay.active(p))return FactoryRelay.bank(p);'

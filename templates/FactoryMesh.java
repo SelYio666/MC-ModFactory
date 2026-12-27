@@ -21,9 +21,13 @@ import org.joml.Quaternionf;
 /** Client-side indexed PMX mesh. Rest positions and pivots are in model space, in blocks. */
 final class FactoryMesh {
     private record Material(int count, float[] rgba, String texture) {}
-    private record Clip(float duration, Map<Integer,float[][]> tracks) {}
+    private record Clip(float duration, Map<Integer,float[][]> tracks,
+                        Map<Integer,float[][]> expressions, Map<Integer,float[][]> ikSwitch) {}
     private record Model(int version, float[][] bones, float[][] vertices, int[] indices,
-                         Material[] materials, Map<String,Clip> animations, Integer grip) {}
+                         Material[] materials, Map<String,Clip> animations, Integer grip,
+                         Map<Integer,float[]> deform, FactoryMorph.Morph[] morphs, float[][] grants,
+                         FactoryIk.Chain[] ik, FactoryIk.Chain[] afterIk, FactoryDynamics.Body[] bodies,
+                         FactoryDynamics.Joint[] joints, FactoryDynamics.Soft[] soft) {}
     private static final Map<String,Optional<FactoryMesh>> CACHE = new HashMap<>();
     private final Model model;
     private final int[] order, colors;
@@ -33,9 +37,34 @@ final class FactoryMesh {
     private final Quaternionf rotation = new Quaternionf(), target = new Quaternionf();
     private final float[] posed;
     private final Map<Clip,float[][][]> curves = new IdentityHashMap<>();
-    private Clip lastClip;
-    private float lastSeconds = Float.NaN;
+    private final FactorySkinning skinner=new FactorySkinning();
+    private final FactoryMorph morph;
+    private final FactoryIk solver, afterSolver;
+    private final float[][] extra, offsets;
+    private final float[] expressionWeights;
+    private final Quaternionf[] rotations;
+    private final int[] counts;
+    private final Map<net.minecraft.world.entity.player.Player,FactoryDynamics> simulations=new WeakHashMap<>();
+    private float lastSeconds=Float.NaN;
 
+    private FactoryDynamics simulation() {
+        return new FactoryDynamics(model.bodies,model.joints,model.soft,model.bones,model.vertices,model.indices,counts);
+    }
+
+    private static int validateCurves(Map<Integer,float[][]> map, int count, float duration, int remaining) {
+        if(map==null)return remaining;
+        for(var e:map.entrySet()){
+            check(e.getKey()>=0 && e.getKey()<count, "expression or IK index");
+            float last=-1;
+            check(e.getValue().length>0,"empty auxiliary track");
+            for(float[] pair:e.getValue()){
+                row(pair,2);
+                check(--remaining>=0 && pair[0]>=0 && pair[0]>last && pair[0]<=duration+.0001f, "auxiliary time");
+                last=pair[0];
+            }
+        }
+        return remaining;
+    }
     static void clear() { CACHE.clear(); }
 
     private static Optional<FactoryMesh> load(String id) {
@@ -72,7 +101,7 @@ final class FactoryMesh {
     private FactoryMesh(String id, Model data) {
         model = data;
         int n = data.bones.length, v = data.vertices.length;
-        check(data.version == 1 && n > 0 && n <= 2048 && v > 0 && v <= 120000
+        check((data.version==1 || data.version==2) && n > 0 && n <= 2048 && v > 0 && v <= 120000
               && data.indices.length > 0 && data.indices.length <= 540000
               && data.materials.length <= 256 && data.animations.size() <= 10, "mesh dimensions");
         check(data.grip == null || data.grip >= -1 && data.grip < n, "grip bone");
@@ -123,12 +152,35 @@ final class FactoryMesh {
             textures[i] = ResourceLocation.fromNamespaceAndPath(FactoryMod.ID, part.texture);
         }
         check(left == 0, "material coverage");
+        extra=new float[v][];
+        if(data.deform!=null)for(var e:data.deform.entrySet()){
+            float[] d=e.getValue();
+            check(e.getKey()>=0 && e.getKey()<v && d.length>0 && (d[0]==3||d[0]==4),"vertex deformation");
+            row(d,d[0]==3?10:1);
+            extra[e.getKey()]=d;
+        }
+        offsets=new float[n][3];
+        rotations=new Quaternionf[n];
+        for(int i=0;i<n;i++) rotations[i]=new Quaternionf();
+        if(data.grants!=null)for(float[] grant:data.grants){
+            row(grant,6);
+            check(grant[0]>=0 && grant[0]<n && grant[1]>=0 && grant[1]<n,"append bone");
+        }
+        counts=Arrays.stream(data.materials).mapToInt(Material::count).toArray();
+        morph=new FactoryMorph(data.morphs==null?new FactoryMorph.Morph[0]:data.morphs,
+                data.vertices,Arrays.stream(data.materials).map(Material::rgba).toArray(float[][]::new),n);
+        expressionWeights=morph.weights;
+        solver=data.ik==null || data.ik.length==0?null:new FactoryIk(model.bones,order,data.ik);
+        afterSolver=data.afterIk==null || data.afterIk.length==0?null:new FactoryIk(model.bones,order,data.afterIk);
+        if(data.version==2)check(data.bodies!=null && data.joints!=null && data.soft!=null,"dynamics missing");
         int remaining = 300000;
         for (String name : data.animations.keySet()) check(name.matches("[a-z0-9_]{1,64}"), "clip name");
         for (Clip clip : data.animations.values()) {
             var byBone = new float[n][][];
             curves.put(clip, byBone);
             check(Float.isFinite(clip.duration) && clip.duration >= 0, "clip duration");
+            remaining=validateCurves(clip.expressions,expressionWeights.length,clip.duration,remaining);
+            remaining=validateCurves(clip.ikSwitch,n,clip.duration,remaining);
             for (var entry : clip.tracks.entrySet()) {
                 check(entry.getKey() >= 0 && entry.getKey() < n, "animation bone");
                 float[][] keys = byBone[entry.getKey()] = entry.getValue();
@@ -136,7 +188,7 @@ final class FactoryMesh {
                 remaining -= keys.length;
                 float prev = -1;
                 for (float[] k : keys) {
-                    row(k, 8);
+                    row(k, k.length==24?24:8);
                     check(k[0] >= 0 && k[0] > prev && k[0] <= clip.duration + .0001f, "key time");
                     prev = k[0];
                     float len = rotation.set(k[4],k[5],k[6],k[7]).lengthSquared();
@@ -148,51 +200,79 @@ final class FactoryMesh {
         }
     }
 
-    // Times are seconds. C = P * T(pivot + displacement) * R * T(-pivot).
-    private void pose(Clip clip, float seconds) {
-        if (clip == lastClip && seconds == lastSeconds) return;
-        lastClip = clip;
-        lastSeconds = seconds;
-        var tracks = curves.get(clip);
-        for (int i : order) {
-            float[] b = model.bones[i];
-            Matrix4f m = skin[i];
-            if (b[0] < 0) m.identity(); else m.set(skin[(int)b[0]]);
-            float[][] keys = tracks == null ? null : tracks[i];
-            if (keys == null) continue;
-            int lo = 0, hi = keys.length;
-            while (lo < hi) {
-                int mid = (lo + hi) >>> 1;
-                if (keys[mid][0] <= seconds) lo = mid + 1; else hi = mid;
-            }
-            float[] a = keys[Math.max(0, lo-1)], z = keys[Math.min(keys.length-1, lo)];
-            float t = a == z ? 0 : (seconds-a[0])/(z[0]-a[0]);
-            rotation.set(a[4],a[5],a[6],a[7]);
-            if (a != z) rotation.slerp(target.set(z[4],z[5],z[6],z[7]), t).normalize();
-            m.translate(b[1]+a[1]+t*(z[1]-a[1]), b[2]+a[2]+t*(z[2]-a[2]), b[3]+a[3]+t*(z[3]-a[3]))
-             .rotate(rotation).translate(-b[1],-b[2],-b[3]);
+    private static float cubic(float a,float b,float t){
+        float u=1-t;
+        return 3*u*t*(u*a+t*b)+t*t*t;
+    }
+
+    // VMD stores controls for incoming X, Y, Z and rotation on the destination key.
+    private static float blend(float[] k, int axis, float t) {
+        if(k.length==8 || t<=0 || t>=1)return t;
+        float x1=k[8+axis]/127f,x2=k[16+axis]/127f;
+        float y1=k[12+axis]/127f,y2=k[20+axis]/127f;
+        if(x1==y1 && x2==y2)return t;
+        float l=0,h=1;
+        for(int i=0;i<12;i++){
+            float u=(l+h)*.5f;
+            if(cubic(x1,x2,u)<t)l=u;else h=u;
         }
-        // Skin shared vertices once. Translation never contributes to normals.
-        int off = 0;
-        for (float[] v : model.vertices) {
-            float x = 0, y = 0, z = 0, nx = 0, ny = 0, nz = 0;
-            for (int j = 8; j < 16; j += 2) {
-                float w = v[j+1];
-                if (w == 0) continue;
-                Matrix4f m = skin[(int)v[j]];
-                x += w*(m.m00()*v[0]+m.m10()*v[1]+m.m20()*v[2]+m.m30());
-                y += w*(m.m01()*v[0]+m.m11()*v[1]+m.m21()*v[2]+m.m31());
-                z += w*(m.m02()*v[0]+m.m12()*v[1]+m.m22()*v[2]+m.m32());
-                nx += w*(m.m00()*v[3]+m.m10()*v[4]+m.m20()*v[5]);
-                ny += w*(m.m01()*v[3]+m.m11()*v[4]+m.m21()*v[5]);
-                nz += w*(m.m02()*v[3]+m.m12()*v[4]+m.m22()*v[5]);
+        return cubic(y1,y2,(l+h)*.5f);
+    }
+
+    private void evaluate(Clip clip,float seconds,FactoryDynamics dynamics,double worldSeconds,
+                          double x,double y,double z,float yaw) {
+        lastSeconds=seconds;
+        var tracks=curves.get(clip);
+        for(int i:order) {
+            float[] move=offsets[i];
+            Quaternionf spin=rotations[i];
+            float[][] keys=tracks==null?null:tracks[i];
+            if(keys==null) {
+                Arrays.fill(move,0);spin.identity();
+                continue;
             }
-            float len = nx*nx + ny*ny + nz*nz;
-            if (len < 1e-12f) { nx = nz = 0; ny = len = 1; }
-            float inv = 1f/(float)Math.sqrt(len);
-            posed[off++] = x; posed[off++] = y; posed[off++] = z;
-            posed[off++] = nx*inv; posed[off++] = ny*inv; posed[off++] = nz*inv;
+            int lo=0,hi=keys.length;
+            while(lo<hi) {
+                int mid=(lo+hi)>>>1;
+                if(keys[mid][0]<=seconds)lo=mid+1;else hi=mid;
+            }
+            float[] a=keys[Math.max(0,lo-1)],b=keys[Math.min(keys.length-1,lo)];
+            float t=a==b?0:(seconds-a[0])/(b[0]-a[0]);
+            spin.set(a[4],a[5],a[6],a[7]);
+            if(a!=b)spin.slerp(target.set(b[4],b[5],b[6],b[7]),blend(b,3,t)).normalize();
+            for(int k=0;k<3;k++)move[k]=a[k+1]+blend(b,k,t)*(b[k+1]-a[k+1]);
         }
+        float[][] impulses=morph.apply(clip==null?null:clip.expressions,seconds,offsets,rotations,colors);
+        if(model.grants!=null)for(float[] g:model.grants) {
+            int i=(int)g[0],src=(int)g[1];
+            if(g[3]!=0)rotations[i].mul(rotation.identity().slerp(rotations[src],g[2])).normalize();
+            if(g[4]!=0)for(int k=0;k<3;k++)offsets[i][k]+=g[2]*offsets[src][k];
+        }
+        for(int i:order) {
+            float[] b=model.bones[i], d=offsets[i];
+            Matrix4f m=skin[i];
+            if(b[0]<0)m.identity();else m.set(skin[(int)b[0]]);
+            m.translate(b[1]+d[0],b[2]+d[1],b[3]+d[2])
+                .rotate(rotations[i]).translate(-b[1],-b[2],-b[3]);
+        }
+        Map<Integer,float[][]> switches=clip==null || clip.ikSwitch==null?Map.of():clip.ikSwitch;
+        if(solver!=null)solver.solve(skin,switches,seconds);
+        if(dynamics!=null)dynamics.step(worldSeconds,x,y,z,yaw,skin,impulses);
+        if(afterSolver!=null)afterSolver.solve(skin,switches,seconds);
+        skinner.update(skin);
+        for(int i=0;i<morph.vertices.length;i++)
+            skinner.apply(morph.vertices[i],extra[i],skin,posed,i*6);
+        if(dynamics!=null)dynamics.cloth(posed);
+    }
+
+    private void pose(RenderPlayerEvent.Pre event, Clip clip, float seconds) {
+        var p=event.getEntity();
+        float dt=event.getPartialTick();
+        boolean enabled=model.version>=2 && (model.bodies.length>0 || model.soft.length>0);
+        var dynamics=enabled?simulations.computeIfAbsent(p,k->simulation()):null;
+        evaluate(clip,seconds,dynamics,(p.level().getGameTime()+(double)dt)/20,
+            Mth.lerp(dt,p.xo,p.getX()),Mth.lerp(dt,p.yo,p.getY()),Mth.lerp(dt,p.zo,p.getZ()),
+            Mth.rotLerp(dt,p.yBodyRotO,p.yBodyRot));
     }
 
     private void animate(RenderPlayerEvent.Pre event, FactoryRoles.Frame frame) {
@@ -204,25 +284,25 @@ final class FactoryMesh {
         if (action != null) {
             float elapsed = Math.max(0, ticks - frame.start() + dt) / 20f;
             if (elapsed <= action.duration || frame.action().equals("charge")) {
-                pose(action, elapsed);
+                pose(event,action, elapsed);
                 return;
             }
         }
         Clip attack = clips.get("attack");
         if (player.swinging && attack != null) {
-            pose(attack, player.getAttackAnim(dt) * attack.duration);
+            pose(event,attack, player.getAttackAnim(dt) * attack.duration);
             return;
         }
         Clip clip = player.walkAnimation.speed(dt) > .05f ? clips.get("walk") : null;
         if (clip == null) clip = clips.get("idle");
         // Keep long-running worlds in sync without losing sub-tick precision.
         float time = clip == null || clip.duration == 0 ? 0 : (float)(((ticks + (double)dt) / 20) % clip.duration);
-        pose(clip, time);
+        pose(event,clip,time);
     }
 
     private void emit(VertexConsumer out, PoseStack.Pose pose, int index, int color, int light, int overlay) {
         int k = 6*index;
-        float[] v = model.vertices[index];
+        float[] v = morph.vertices[index];
         out.addVertex(pose,posed[k],posed[k+1],posed[k+2]).setColor(color)
             .setUv(v[6],v[7]).setOverlay(overlay).setLight(light)
             .setNormal(pose,posed[k+3],posed[k+4],posed[k+5]);

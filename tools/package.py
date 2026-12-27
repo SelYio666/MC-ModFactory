@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 from core.toolchain import wrapper_files
 from core.schema import require
 
-NAME = 'MC-ModFactory-2.5.0'
+NAME = 'MC-ModFactory-2.6.0'
 FILES = ROOT/'tools'/'release-files.txt'
 
 
@@ -42,6 +42,11 @@ def collect():
              'templates/FactorySmokeGear.java','PLUGINS.md','examples/aurora.json',
              'templates/FactoryRig.java','templates/FactorySkill.java','templates/FactoryMotion.java',
              'templates/FactorySmokeSkill.java','core/models.py','ui/studio.js','ui/viewport.js','ui/studio.css',
+             'core/mmd.py','core/mmd_sections.py','tests/test_dynamics.py','tests/test_mmd_sections.py',
+             'templates/FactoryDynamics.java','templates/FactoryCloth.java','templates/FactoryIk.java',
+             'templates/FactorySkinning.java','templates/FactoryMorph.java','tools/check_motion.py',
+             'tests/motion/IkCheck.java','tests/motion/SkinningCheck.java','tests/motion/DynamicsCheck.java',
+             'tests/motion/AdvancedCheck.java','tools/lan/Check-Run.ps1','tools/lan/Prepare-Server.ps1','tools/lan/README.md',
              'MESH.md','core/mesh.py','core/pmx_mesh.py','core/starbud.py','core/texture_resolver.py',
              'core/vmd_motion.py','templates/FactoryMesh.java','tests/test_pmx_mesh.py','tests/test_mesh.py',
              'ui/mesh.js','ui/mesh.css','core/roles.py','templates/FactoryRoles.java','templates/FactoryRoleClient.java',

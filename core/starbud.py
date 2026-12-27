@@ -1,7 +1,7 @@
 """Starbud / 星芽: original rigid low-poly mascot; Python 3.11, no assets.
 
 Y is up, front is -Z; units are approximately one Minecraft pixel.
-demo() returns PMX 2.0 and VMD 0002 bytes without writing any files.
+demo() returns PMX 2.1 and VMD 0002 bytes without writing any files.
 """
 import math
 import struct
@@ -29,6 +29,8 @@ def demo() -> tuple[bytes, bytes]:
              ('Hand_R', 4, (-3.3, 6.5, 0)), ('Leg_L', 0, (1.2, 5.1, 0)),
              ('Leg_R', 0, (-1.2, 5.1, 0)), ('Wing_L', 1, (2.7, 9.3, .4)),
              ('Wing_R', 1, (-2.7, 9.3, .4))]
+    bones.extend([('HandIK',1,(-3.3,6.5,0)),('Pendant',1,(2.15,4.52,-.8))])
+    palette.append(('Solar ribbon',(1.,.28,.055)))
     vertices, batches = [], [[] for _ in palette]
     def solid(points, faces, material, bone):
         center = tuple(sum(p[k] for p in points)/len(points) for k in range(3))
@@ -107,8 +109,33 @@ def demo() -> tuple[bytes, bytes]:
     plate([(-.38, 10.4), (.38, 10.4), (.25, 10.22), (-.25, 10.22)],
           -1.85, .06, 7, 2)
 
+    # Eye morphs and smooth joint examples use the exact exported vertex indices.
+    blink = []
+    for i, raw in enumerate(vertices):
+        x,y,z,*_,bone,_edge = struct.unpack('<8fBbf',raw)
+        if i in batches[7] and 10.65 < y < 12 and z < -1.55:
+            blink.append((i,.93*(11.35-y)))
+        if bone in (3,4) and 7.8 < y < 8.8:
+            c = bones[bone][2]
+            vertices[i] = raw[:32]+pack('<Bbbf9ff',3,1,bone,.26,*c,*c,*c,1.)
+        if bone in (5,6) and 6.2 < y < 6.9:
+            vertices[i] = raw[:32]+pack('<B4b4ff',4,bone,bones[bone][1],1,0,.61,.33,.05,.01,1.)
+    gem((2.15,4.52,-.8),(.46,.59,.38),4,12,6,3)
+    gem((2.15,4.52,-1.1),(.22,.32,.16),5,12,6,2)
+    # A connected scarf, not separate triangles. Its top row follows the torso.
+    plate([(-1.9,9.15),(1.9,9.15),(1.65,8.49),(-1.65,8.49)],-1.05,.28,5,1)
+    first = len(vertices)
+    cols, rows = 5, 10
+    for j in range(rows):
+        for i in range(cols):
+            p = (-1.20-.36*i-.25*math.sin(.48*j),9.0-.68*j+.12*math.cos(i),.88+.22*j)
+            vertices.append(pack('<8fBbf', *p, 0.,0.,1., i/(cols-1),j/(rows-1),0,1,1.))
+            if j and i:
+                k = first+j*cols+i
+                batches[8].extend([k-cols-1,k-cols,k,k-cols-1,k,k-1])
+
     # PMX globals: UTF-8; vertex indices uint16; all other indices int8.
-    pmx = bytearray(b'PMX ' + pack('<fB8B', 2., 8, 1, 0, 2, 1, 1, 1, 1, 1))
+    pmx = bytearray(b'PMX ' + pack('<fB8B', 2.1, 8, 1, 0, 2, 1, 1, 1, 1, 1))
     pmx += text('星芽') + text('Starbud') + text('原创低多边形机械小精灵') + text('Original mascot')
     pmx += pack('<i', len(vertices)) + b''.join(vertices)
     indices = [i for batch in batches for i in batch]
@@ -124,8 +151,27 @@ def demo() -> tuple[bytes, bytes]:
     pmx += pack('<i', len(bones))
     for name, parent, pivot in bones:
         pmx += text(name) + text(name) + pack('<3fbiH3f', *pivot, parent, 0,
-                                              0x001e, 0., .65, 0.)
-    pmx += pack('<4i', 0, 0, 0, 0)  # Empty morph, display, rigid-body, joint tables.
+                                              0x003e if name=='HandIK' else 0x001e, 0., .65, 0.)
+        if name=='HandIK':
+            pmx += pack('<bifibb6f',6,8,.35,1,4,1,-.5,-.5,-1.4,.5,.5,1.4)
+
+    pmx += pack('<i',3)
+    pmx += text('blink')+text('Blink')+pack('<BBi',2,1,len(blink))
+    for i,dy in blink:
+        pmx += pack('<H3f',i,0.,dy,0.)
+    pmx += text('pulse')+text('Pulse')+pack('<BBibB28f',4,8,1,7,0,
+        .06,.95,1.,1.,*([1.]*24))
+    pmx += text('wink')+text('Wink')+pack('<BBibfbf',4,0,2,0,1.,1,.75)
+    pmx += pack('<ii',0,2)
+    for name,bone,mode,position in [('Anchor',1,0,(2.15,5.8,-.8)),('Charm',12,1,(2.15,4.52,-.8))]:
+        pmx += text(name)+text(name)+pack('<bBHB14fB',bone,0,1,0,.34,0.,0.,*position,0.,0.,0.,
+                                         .21,.14,.2,.12,.4,mode)
+    pmx += pack('<i',1)+text('Pivot')+text('Pivot')+pack('<Bbb24f',0,0,1,2.15,5.8,-.8,0.,0.,0.,
+        *([0.]*6),-.9,-.8,-.95,.9,.8,.95,0.,0.,0.,.12,.12,.12)
+    pmx += pack('<i',1)+text('Scarf')+text('Scarf')
+    pmx += pack('<BbBHBiiffi',0,8,1,0,1,2,0,.24,.065,0)
+    pmx += pack('<12f6f4i3f',1,.06,.08,0,0,0,.3,0,1,1,1,.95,1,1,1,.5,.5,.5,1,6,0,0,.94,.42,.45)
+    pmx += pack('<ii',0,cols)+pack('<5H',*range(first,first+cols))
 
     # VMD names are Shift-JIS fixed-width fields; motion uses local deltas.
     def fixed(s, n):
@@ -139,7 +185,11 @@ def demo() -> tuple[bytes, bytes]:
         wave, sway = math.sin(phase), math.sin(2*phase)
         for name, _, _ in bones:
             pos, axis, angle = (0., 0., 0.), (0., 0., 1.), 0.
-            if name == 'Center':
+            if name == 'Pendant':
+                continue
+            if name == 'HandIK':
+                pos = (-.75-.65*wave,.35+.34*wave,-.6+.3*sway)
+            elif name == 'Center':
                 pos, angle = (0., .22*(1-math.cos(phase)), 0.), .035*wave
             elif name == 'Head':
                 axis, angle = (0., 1., 0.), .10*wave
@@ -153,10 +203,16 @@ def demo() -> tuple[bytes, bytes]:
             frames.append(fixed(name, 15) + pack('<I3f4f', frame, *pos, *q) + interpolation)
     vmd = fixed('Vocaloid Motion Data 0002', 30) + fixed('星芽', 20)
     vmd += pack('<I', len(frames)) + b''.join(frames)
-    vmd += pack('<5I', 0, 0, 0, 0, 0)  # Morph, camera, light, shadow, IK.
+    values = [(0,0),(9,0),(15,1),(19,1),(25,0),(63,0),(67,1),(71,0),(90,0)]
+    vmd += pack('<I',len(values))
+    for frame,weight in values:
+        vmd += fixed('wink',15)+pack('<If',frame,weight)
+    vmd += pack('<4I',0,0,0,3)
+    for frame,enabled in ((0,1),(45,0),(65,1)):
+        vmd += pack('<IBI',frame,1,1)+fixed('HandIK',20)+pack('<B',enabled)
     return bytes(pmx), vmd
 
 
 if __name__ == '__main__':
     model, motion = demo()
-    print(f'PMX 2.0: {len(model):,} bytes; VMD 0002: {len(motion):,} bytes')
+    print(f'PMX 2.1: {len(model):,} bytes; VMD 0002: {len(motion):,} bytes')

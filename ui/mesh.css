@@ -34,3 +34,11 @@
 .meshBottom{border-top:1px solid var(--border);padding-top:12px;flex-wrap:wrap}
 @media(max-width:1020px){.meshGrid{grid-template-columns:1fr}.meshSetup{gap:12px}.meshCanvas{height:340px}}
 @media(max-width:570px){.meshPanel{padding:13px}.meshHeader h1{font-size:22px}.meshPlay{gap:6px}#meshCounts b{font-size:14px}.meshCanvas{height:270px}}
+
+.meshChecks{display:flex;flex-wrap:wrap;gap:8px 22px}
+.meshChecks label:not(.meshDrop){flex-direction:row;align-items:center;cursor:pointer}
+.meshChecks input{accent-color:var(--green);width:16px;height:16px;margin:0}
+#meshCounts{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px 0}
+#meshCounts b{font-size:15px}
+.meshCanvas{height:clamp(245px,37vh,445px)}
+@media(max-width:650px){#meshCounts{grid-template-columns:repeat(4,1fr)}.meshCanvas small{font-size:10px}}

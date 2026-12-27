@@ -17,19 +17,22 @@ function meshView(preferred){
    <label class="meshDrop">${ic('upload')}<strong>选择本地文件</strong><span id="meshNames">PMX、VMD、贴图或 ZIP · 可多选</span><input type="file" multiple id="meshFiles" aria-label="选择本地模型与动作"></label>
    <div class="meshPair"><label>动作槽<select id="meshClip">${Object.entries(meshSlots).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
    <label>身高 / 格<input id="meshHeight" type="number" min=".1" max="64" step=".05" value="1.8"></label></div>
-   <details><summary>包内路径与骨骼映射</summary>
+   <label>物理模拟<select id="meshPhysics"><option value="full">刚体、关节与布料</option><option value="rigid">仅刚体与关节</option><option value="off">关闭物理</option></select></label>
+   <div class="meshChecks"><label><input id="meshIk" type="checkbox" checked>骨骼 IK</label><label><input id="meshExpressions" type="checkbox" checked>表情与形变</label></div>
+   <details><summary>布料、包内路径与骨骼映射</summary>
+   <label>自动布料 · 固定上沿<select id="meshCloth"><option value="">先预览模型，再选材质</option></select></label>
    <select id="meshMode" aria-label="转换内容"><option value="auto">按文件自动识别</option><option value="static">仅导入模型，忽略动作</option><option value="motionOnly">仅更新动作，忽略模型</option></select>
    <input id="meshPmx" placeholder="多个 PMX 时填写包内路径" aria-label="PMX 路径">
    <input id="meshVmd" placeholder="多个 VMD 时填写包内路径" aria-label="VMD 路径">
    <textarea id="meshMap" rows="2" placeholder='{"VMD 骨名":"PMX 骨名"}' aria-label="骨骼映射"></textarea>
    <label class="meshFallback"><input id="meshFallback" type="checkbox"> 缺图时使用材质颜色</label></details>
    ${btn('mesh_convert','转换并预览','cube','primary')}
-   <p>文件仅在本机处理，合计上限 32 MiB。导入 PMX 会替换角色已有的转换模型及动作。单独导入 VMD 可更新一个动作槽。</p>
+   <p>文件仅在本机处理，合计上限 32 MiB。导入 PMX 会替换角色已有的转换模型及动作。仅导入 VMD 可更新动作。已绑定时可直接调整模拟设置。</p>
    ${current.mesh?btn('mesh_remove','解除模型绑定','link','plain danger'):''}
   </section>
   <section class="meshPanel meshStage">
    <div class="meshTop"><strong id="meshLabel">读取网格中…</strong><span class="meshEyebrow">本地预览</span></div>
-   <div class="meshCanvas"><canvas aria-label="网格与骨骼动作预览" id="meshCanvas"></canvas><small>左右拖动旋转 · 显示材质色</small></div>
+   <div class="meshCanvas"><canvas aria-label="网格与骨骼动作预览" id="meshCanvas"></canvas><small>拖动旋转 · 物理、IK 和高级蒙皮在游戏中显示</small></div>
    <div class="meshPlay"><button id="meshPause" type="button">暂停</button><input aria-label="动作进度" id="meshSeek" min="0" max="1" step="0.001" value="0" type="range"><output id="meshTime">0 s</output></div>
    <div id="meshCounts"></div><div id="meshNotes" role="status"></div>
    <div class="meshBottom"><span id="meshNotice">等待转换</span>${btn('mesh_apply','确认绑定','tick','primary','id="meshSave" disabled')}</div>
@@ -39,11 +42,17 @@ function meshView(preferred){
   meshEpoch++;meshToken=null;$('#meshSave').disabled=true;
   $('#meshNotice').textContent='设置已变化，请重新转换';
  };
- $$('.meshSetup input, .meshSetup textarea, #meshClip, #meshMode').forEach(el=>el.oninput=invalidate);
+ $$('.meshSetup input, .meshSetup textarea, #meshClip, #meshMode, #meshPhysics, #meshCloth').forEach(el=>el.oninput=invalidate);
+ $('#meshPhysics').onchange=()=>{$('#meshCloth').disabled=$('#meshPhysics').value!=='full';};
+ for(const selector of ['#meshPhysics','#meshIk','#meshExpressions','#meshCloth']){
+  $(selector).addEventListener('input',()=>{$('#meshPhysics').dataset.changed='1';});
+ }
+ const resetCloth=()=>{$('#meshCloth').replaceChildren(new Option('先预览模型，再选材质',''));};
+ for(const selector of ['#meshMode','#meshPmx'])$(selector).addEventListener('input',resetCloth);
  $('#meshClip').onchange=()=>{
-  if(current.mesh&&!$('#meshFiles').files.length)meshAction('mesh_current').catch(error);
+  if(current.mesh&&!$('#meshFiles').files.length&&!$('#meshRole').dataset.demo)meshAction('mesh_current').catch(error);
  };
- $('#meshFiles').onchange=e=>{$('#meshNames').textContent=Array.from(e.target.files,f=>f.name).join(' · ')||'点击重新选择';};
+ $('#meshFiles').onchange=e=>{delete $('#meshRole').dataset.demo;resetCloth();$('#meshNames').textContent=Array.from(e.target.files,f=>f.name).join(' · ')||'点击重新选择';};
  meshAction(current.mesh?'mesh_current':'mesh_demo').catch(error);
 }
 async function meshAction(act){
@@ -58,13 +67,25 @@ async function meshAction(act){
   toast(act==='mesh_apply'?'已绑定，可构建并测试':'已恢复原外观');
   return;
  }
- const demo=act==='mesh_demo', current=act==='mesh_current';
- const clip=demo?'idle':$('#meshClip').value;
- const params={role,clip,demo,height:demo?1.8:Number($('#meshHeight').value)};
+ if(act==='mesh_demo'){
+  $('#meshRole').dataset.demo='1';
+  $('#meshFiles').value='';
+  $('#meshNames').textContent='星芽 · 内置 PMX 和 VMD';
+ }
+ const current=act==='mesh_current', empty=!$('#meshFiles').files.length;
+ const bound=P.characters.find(c=>c.id===role)?.mesh;
+ const demo=act==='mesh_demo'||(act==='mesh_convert'&&empty&&(!bound||!!$('#meshRole').dataset.demo));
+ const settings=act==='mesh_convert'&&empty&&!demo;
+ const clip=$('#meshClip').value,physics=$('#meshPhysics').value;
+ const params={role,clip,demo,height:Number($('#meshHeight').value),physics,settings_only:settings};
+ if(!$('#meshIk').checked||bound)params.enableIk=$('#meshIk').checked;
+ if(!$('#meshExpressions').checked||bound)params.enableExpressions=$('#meshExpressions').checked;
+ const cloth=$('#meshCloth');
+ if(act!=='mesh_demo'&&!cloth.disabled&&cloth.value!=='')params.cloth=Number(cloth.value);
  meshToken=null;$('#meshSave').disabled=true;$('#meshNotes').textContent='';
  $('#meshNotice').textContent='正在准备资源…';
  try{
-  if(!demo&&!current){
+  if(!demo&&!current&&!settings){
    const files=[...$('#meshFiles').files];
    if(!files.length)throw Error('请选择模型、动作或 ZIP 文件');
    if(files.reduce((sum,f)=>sum+f.size,0)>33554432)throw Error('一次选择的文件总量上限为 32 MiB，较大的文件请用命令行转换');
@@ -79,19 +100,35 @@ async function meshAction(act){
   if(!active())return;
   meshToken=token;
   $('#meshSave').disabled=!token;
-  $('#meshLabel').textContent=demo?'星芽 · 待机示例':current?'当前绑定模型':'转换结果';
-  $('#meshNotice').textContent=token?(r.model_replaced?'将替换模型与全部动作':'仅更新'+meshSlots[clip]+'动作'):'已绑定 · 构建时自动打包';
-  $('#meshCounts').innerHTML=[['顶点',r.vertices],['三角面',r.triangles],['骨骼',r.bones],['材质',r.materials]].map(([k,v])=>`<div><b>${v.toLocaleString()}</b>${k}</div>`).join('');
-  const stats=Object.entries(r.animations).map(([k,v])=>`${meshSlots[k]||k} · ${v.tracks} 轨 · ${v.keys} 关键帧`);
+  const a=r.features;
+  if(current&&!r.legacy&&!$('#meshPhysics').dataset.changed){
+   $('#meshPhysics').value=a.physics;$('#meshPhysics').onchange();
+   $('#meshIk').checked=a.enableIk;$('#meshExpressions').checked=a.enableExpressions;
+  }
+  const pending=act==='mesh_demo'||current?'':cloth.value;
+  cloth.replaceChildren(new Option('不新增布料',''));
+  r.surfaces.forEach(({label,faces,soft},i)=>{
+   const extra=soft&&String(i)!==pending?' · 已有柔体':'';
+   const option=new Option(`${i} · ${label||'未命名'} · ${faces} 面${extra}`,String(i));
+   option.disabled=!!extra||!faces;
+   cloth.add(option);
+  });
+  cloth.value=pending;
+  $('#meshLabel').textContent=demo?'星芽 · '+meshSlots[clip]+'示例':current?'当前绑定模型':'转换结果';
+  $('#meshNotice').textContent=token?(settings?'仅更新模拟设置':r.model_replaced?'将替换模型与全部动作':'仅更新'+meshSlots[clip]+'动作'):'已绑定 · 构建时自动打包';
+  $('#meshCounts').innerHTML=[['顶点',r.vertices],['三角面',r.triangles],['骨骼',r.bones],['材质',r.materials],['SDEF',a.sdef],['QDEF',a.qdef],
+   ['IK 链',a.ik],['形变',a.morphs],['刚体',a.bodies],['关节',a.joints],['柔体',a.soft],['贴图',r.textures]].map(([k,v])=>`<div><b>${v.toLocaleString()}</b>${k}</div>`).join('');
+  const stats=Object.entries(r.animations).map(([k,v])=>`${meshSlots[k]||k} · ${v.tracks} 骨骼轨 · ${v.expressions} 表情轨 · ${v.switches} IK 轨`);
+  if(r.legacy)r.warnings.unshift('旧版网格。请重导原始 PMX 以启用模拟。');
   $('#meshNotes').textContent=[stats.join('　')||'静态模型',...r.view.sampled?['预览仅抽样显示，构建保留完整网格。']:[],...r.warnings].join('\n');
-  meshPreview(r.view);
+  meshPreview(r.view,a.enableExpressions);
  }catch(e){
   if(active()){$('#meshNotice').textContent='未写入项目';$('#meshNotes').textContent=e.message;$('#meshLabel').textContent='转换未完成 · 保留上次画面';}
  }
 }
 
 // Small orthographic viewport. Skin the sampled triangles without external libraries.
-function meshPreview(data){
+function meshPreview(data,expressions){
  const canvas=$('#meshCanvas'),ctx=canvas.getContext('2d'),seek=$('#meshSeek'),toggle=$('#meshPause');
  const {clip,bones,points,faces}=data, duration=clip?.duration||0;
  let angle=.32,last=0,clock=0,playing=duration>0&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -111,9 +148,40 @@ function meshPreview(data){
   let lo=0,hi=frames.length-1;
   while(lo+1<hi){const i=(lo+hi)>>1;if(frames[i][0]<=t)lo=i;else hi=i;}
   const a=frames[lo],b=frames[hi],f=Math.max(0,Math.min(1,(t-a[0])/(b[0]-a[0]||1)));
-  const dot=a.slice(4).reduce((s,x,i)=>s+x*b[i+4],0),theta=Math.acos(Math.min(1,Math.abs(dot)));
+  const dot=a.slice(4,8).reduce((s,x,i)=>s+x*b[i+4],0),theta=Math.acos(Math.min(1,Math.abs(dot)));
   const k=theta<.001?1-f:Math.sin((1-f)*theta)/Math.sin(theta),l=(dot<0?-1:1)*(theta<.001?f:Math.sin(f*theta)/Math.sin(theta));
-  return a.map((x,i)=>i<4?x+(b[i]-x)*f:x*k+b[i]*l);
+  return a.slice(0,8).map((x,i)=>i<4?x+(b[i]-x)*f:x*k+b[i]*l);
+ };
+ const shapes=expressions?data.morphs:[],incoming=shapes.map(()=>0),sequence=[];
+ for(const [kind,rows] of shapes)if(kind===0||kind===9)for(const [i] of rows)incoming[i]++;
+ incoming.forEach((count,i)=>{if(!count)sequence.push(i);});
+ for(const id of sequence){
+  const [kind,rows]=shapes[id];
+  if(kind===0||kind===9)for(const [i] of rows)if(!--incoming[i])sequence.push(i);
+ }
+ const expressionOffsets=()=>{
+  const offsets=[],weights=shapes.map((_,id)=>{
+   const frames=clip?.expressions?.[id];
+   if(!frames)return 0;
+   let lo=0,hi=frames.length-1;
+   while(lo+1<hi){const i=(lo+hi)>>1;if(frames[i][0]<=clock)lo=i;else hi=i;}
+   const [a,x]=frames[lo],[b,y]=frames[hi];
+   return x+(y-x)*Math.max(0,Math.min(1,(clock-a)/(b-a||1)));
+  });
+  for(const id of sequence){
+   const w=weights[id];if(!w)continue;
+   const [kind,rows]=shapes[id];
+   if(kind===0)for(const [i,f] of rows)weights[i]+=w*f;
+   if(kind===9){
+    const choice=rows[Math.round(Math.min(1,Math.max(w,0))*rows.length)-1];
+    if(choice)weights[choice[0]]+=choice[1];
+   }
+   if(kind===1)for(const [i,x,y,z] of rows){
+    const d=offsets[i]??=[0,0,0];
+    d[0]+=w*x;d[1]+=w*y;d[2]+=w*z;
+   }
+  }
+  return offsets;
  };
  const bounds=points.reduce((s,p)=>[Math.max(s[0],Math.hypot(p[0],p[2])),Math.max(s[1],p[1])],[.01,.01]);
  const refresh=()=>{
@@ -127,11 +195,13 @@ function meshPreview(data){
    const r=multiply(parent.r,f.slice(4)),origin=rot(parent.r,x+f[1],y+f[2],z+f[3]),pivot=rot(r,x,y,z);
    transforms[i]={r,s:origin.map((v,j)=>v+parent.s[j]-pivot[j])};
   }
-  const v=points.map(p=>{
+  const delta=expressionOffsets();
+  const v=points.map((p,i)=>{
+   const [u,v,w0]=delta[i]||[0,0,0];
    let x=0,y=0,z=0;
    for(let j=3;j<11;j+=2){
     const w=p[j+1];if(!w)continue;
-    const {r,s}=transforms[p[j]],t=rot(r,p[0],p[1],p[2]);
+    const {r,s}=transforms[p[j]],t=rot(r,p[0]+u,p[1]+v,p[2]+w0);
     x+=(t[0]+s[0])*w;y+=(t[1]+s[1])*w;z+=(t[2]+s[2])*w;
    }
    const d=z*cs-x*sn;

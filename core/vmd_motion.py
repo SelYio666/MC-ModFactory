@@ -81,7 +81,7 @@ def read_motion(
     data: bytes,
     names: list[list[str]],
     scale: float,
-    aliases: dict[str, str] | None = None,
+    aliases: dict[str, str] | None = None, *, allow_empty=False,
 ) -> tuple[dict, list[str]]:
     from toolchain.tools.vmd_reader import parse_vmd
 
@@ -111,7 +111,7 @@ def read_motion(
     for record_number, record in enumerate(
         _BONE_RECORD.iter_unpack(raw[_BONE_DATA_OFFSET:bone_end]), start=1
     ):
-        raw_name, frame, px, py, pz, rx, ry, rz, rw, _ = record
+        raw_name, frame, px, py, pz, rx, ry, rz, rw, curve = record
         name = _decode_name(raw_name, record_number)
 
         if frame > _MAX_FRAME:
@@ -174,9 +174,12 @@ def read_motion(
             qw,
         ]
 
+        # Only nonlinear interpolation needs the VMD control bytes. Keep old linear keys compact.
+        if any(curve[i]!=curve[i+4] or curve[i+8]!=curve[i+12] for i in range(4)):
+            keys[frame].extend(min(b,127) for b in curve[:16])
     if overwritten:
         warnings.append(f'{overwritten} 个关键帧映射到相同骨骼和时间，保留最后一个。')
-    if not frames_by_bone:
+    if not frames_by_bone and not allow_empty:
         if unmatched:
             raise ValueError("VMD 骨骼全部未匹配 PMX 模型")
         raise ValueError("VMD 中没有骨骼关键帧")
