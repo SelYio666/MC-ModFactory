@@ -31,7 +31,7 @@ try {
     & $javaExe -jar $file.FullName --installServer
     if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath 'run.bat')) { throw 'Installer failed' }
     if (!(Test-Path -LiteralPath 'mods')) { New-Item -ItemType Directory -Path 'mods' | Out-Null }
-    Copy-Item -LiteralPath "$PSScriptRoot/mods/sunmint-2.6.0.jar" -Destination 'mods'
+    Copy-Item -LiteralPath "$PSScriptRoot/mods/sunmint-2.7.0.jar" -Destination 'mods'
     @("server-ip=$($LanIP.IPAddressToString)","server-port=$Port",'online-mode=true','white-list=true',
       'enforce-whitelist=true','enable-query=false','enable-rcon=false','max-players=2','gamemode=creative',
       'difficulty=peaceful','view-distance=6','simulation-distance=4') | Set-Content -LiteralPath 'server.properties' -Encoding ascii

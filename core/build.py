@@ -13,7 +13,7 @@ from .schema import identifier, read, require, unique
 from toolchain.tools import asset_pack, gametest_report as gt
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '2.6.0'
+VERSION = '2.7.0'
 GAMECHECK = 'GAME_TEST_REPORT.json'
 RECEIPT = 'RELEASE_RECEIPT.json'
 MANIFEST = 'assets_manifest.json'

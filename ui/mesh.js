@@ -18,6 +18,11 @@ function meshView(preferred){
    <div class="meshPair"><label>动作槽<select id="meshClip">${Object.entries(meshSlots).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
    <label>身高 / 格<input id="meshHeight" type="number" min=".1" max="64" step=".05" value="1.8"></label></div>
    <label>物理模拟<select id="meshPhysics"><option value="full">刚体、关节与布料</option><option value="rigid">仅刚体与关节</option><option value="off">关闭物理</option></select></label>
+   <div class="meshPhysicsRow">
+    <label>物理引擎<select id="meshEngine"><option value="bullet">Bullet 3.26</option><option value="java">Java 兼容</option></select></label>
+    <label>约束迭代<input type="number" id="meshIterations" value="14" step="1" min="4" max="48" title="Bullet 迭代次数，4 到 48"></label>
+   </div>
+   <div class="meshPhysicsInfo"><label><input id="meshGround" type="checkbox" checked>地形碰撞</label><small id="meshPlatform">Windows x64</small></div>
    <div class="meshChecks"><label><input id="meshIk" type="checkbox" checked>骨骼 IK</label><label><input id="meshExpressions" type="checkbox" checked>表情与形变</label></div>
    <details><summary>布料、包内路径与骨骼映射</summary>
    <label>自动布料 · 固定上沿<select id="meshCloth"><option value="">先预览模型，再选材质</option></select></label>
@@ -42,9 +47,17 @@ function meshView(preferred){
   meshEpoch++;meshToken=null;$('#meshSave').disabled=true;
   $('#meshNotice').textContent='设置已变化，请重新转换';
  };
- $$('.meshSetup input, .meshSetup textarea, #meshClip, #meshMode, #meshPhysics, #meshCloth').forEach(el=>el.oninput=invalidate);
- $('#meshPhysics').onchange=()=>{$('#meshCloth').disabled=$('#meshPhysics').value!=='full';};
- for(const selector of ['#meshPhysics','#meshIk','#meshExpressions','#meshCloth']){
+ $$('.meshSetup input, .meshSetup textarea, #meshClip, #meshMode, #meshPhysics, #meshEngine, #meshCloth').forEach(el=>el.oninput=invalidate);
+ const syncPhysics=()=>{
+  const off=$('#meshPhysics').value==='off',native=$('#meshEngine').value==='bullet';
+  $('#meshEngine').disabled=$('#meshGround').disabled=off;
+  $('#meshIterations').disabled=off||!native;
+  $('#meshCloth').disabled=$('#meshPhysics').value!=='full';
+  $('#meshPlatform').textContent=off?'模拟已关闭':native?'Win x64 · 其他系统用 Java':'Java 兼容模拟';
+ };
+ $('#meshPhysics').onchange=$('#meshEngine').onchange=syncPhysics;
+ syncPhysics();
+ for(const selector of ['#meshPhysics','#meshGround','#meshEngine','#meshIterations','#meshIk','#meshExpressions','#meshCloth']){
   $(selector).addEventListener('input',()=>{$('#meshPhysics').dataset.changed='1';});
  }
  const resetCloth=()=>{$('#meshCloth').replaceChildren(new Option('先预览模型，再选材质',''));};
@@ -77,7 +90,8 @@ async function meshAction(act){
  const demo=act==='mesh_demo'||(act==='mesh_convert'&&empty&&(!bound||!!$('#meshRole').dataset.demo));
  const settings=act==='mesh_convert'&&empty&&!demo;
  const clip=$('#meshClip').value,physics=$('#meshPhysics').value;
- const params={role,clip,demo,height:Number($('#meshHeight').value),physics,settings_only:settings};
+ const params={role,clip,demo,height:Number($('#meshHeight').value),physics,settings_only:settings,
+  engine:$('#meshEngine').value,solverIterations:Number($('#meshIterations').value),terrain:$('#meshGround').checked};
  if(!$('#meshIk').checked||bound)params.enableIk=$('#meshIk').checked;
  if(!$('#meshExpressions').checked||bound)params.enableExpressions=$('#meshExpressions').checked;
  const cloth=$('#meshCloth');
@@ -85,6 +99,10 @@ async function meshAction(act){
  meshToken=null;$('#meshSave').disabled=true;$('#meshNotes').textContent='';
  $('#meshNotice').textContent='正在准备资源…';
  try{
+  if(!current&&(!Number.isInteger(params.solverIterations)||params.solverIterations<4||params.solverIterations>48)){
+   if($('#meshIterations').disabled)params.solverIterations=14;
+   else throw Error('约束迭代次数应为 4 到 48 的整数');
+  }
   if(!demo&&!current&&!settings){
    const files=[...$('#meshFiles').files];
    if(!files.length)throw Error('请选择模型、动作或 ZIP 文件');
@@ -102,7 +120,8 @@ async function meshAction(act){
   $('#meshSave').disabled=!token;
   const a=r.features;
   if(current&&!r.legacy&&!$('#meshPhysics').dataset.changed){
-   $('#meshPhysics').value=a.physics;$('#meshPhysics').onchange();
+   $('#meshPhysics').value=a.physics;$('#meshEngine').value=a.engine;
+   $('#meshIterations').value=a.solverIterations;$('#meshGround').checked=a.terrain;$('#meshPhysics').onchange();
    $('#meshIk').checked=a.enableIk;$('#meshExpressions').checked=a.enableExpressions;
   }
   const pending=act==='mesh_demo'||current?'':cloth.value;

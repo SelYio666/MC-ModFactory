@@ -34,7 +34,7 @@ class DynamicMesh(unittest.TestCase):
     def test_demo_and_data_retention(self):
         model = self.model
         self.assertEqual(model['version'],2)
-        self.assertEqual(features(model),dict(sdef=288,qdef=284,physics='full',enableExpressions=True,
+        self.assertEqual(features(model),dict(sdef=288,qdef=284,physics='full',engine='bullet',terrain=True,solverIterations=14,enableExpressions=True,
                                               enableIk=True,ik=1,morphs=3,bodies=2,joints=1,soft=1))
         self.assertEqual(len(model['soft'][0]['pins']),5)
         self.assertEqual(len(next(iter(model['animations']['idle']['expressions'].values()))),9)

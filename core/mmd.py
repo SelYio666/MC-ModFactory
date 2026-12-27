@@ -9,7 +9,15 @@ def configure(mesh, q):
     mode = q.get('physics') or mesh.get('physics','full')
     require(mode in MODES, '物理模式应为 full / rigid / off')
     mesh['physics'] = mode
-    for key in ('enableIk','enableExpressions'):
+    engine = q.get('engine') if q.get('engine') is not None else mesh.get('engine','bullet')
+    require(engine in ('bullet','java'),'物理引擎应为 bullet 或 java')
+    mesh['engine'] = engine
+    iterations = q.get('solverIterations')
+    if iterations is None:
+        iterations = mesh.get('solverIterations',14)
+    require(type(iterations) is int and 4<=iterations<=48,'约束迭代次数应为 4 到 48 的整数')
+    mesh['solverIterations'] = iterations
+    for key in ('enableIk','enableExpressions','terrain'):
         setting = q.get(key)
         if setting is not None:
             require(type(setting) is bool,'模型开关必须是布尔值')
@@ -84,6 +92,7 @@ def merge_motion(mesh, clip, data, aliases):
 def features(mesh):
     deform = mesh.get('deform',{})
     return dict(sdef=sum(v[0]==3 for v in deform.values()),qdef=sum(v[0]==4 for v in deform.values()),
+                engine=mesh.get('engine','bullet'),terrain=mesh.get('terrain',True),solverIterations=mesh.get('solverIterations',14),
                 physics=mesh.get('physics','off'),enableIk=mesh.get('enableIk',True),
                 enableExpressions=mesh.get('enableExpressions',True),
                 **{key:len(mesh.get(key,[])) for key in ('ik','morphs','bodies','joints','soft')})

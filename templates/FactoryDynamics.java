@@ -106,6 +106,22 @@ final class FactoryDynamics {
             old.set(p); oldQ.set(q); start.set(p); startQ.set(q);
             axes();
         }
+        boolean resolveInitial(FactoryTerrain terrain) {
+            if(terrain.boxes.length==0 || !movable || def.mode()!=1)return false;
+            // Use the sphere or the inscribed radius of a box. Sample both cap centres as well.
+            float r=def.shape()==1?Math.min(size.x,Math.min(size.y,size.z)):radius;
+            boolean changed=terrain.project(p,p,r,temp);
+            if(def.shape()==2)for(int end:new int[]{-1,1}){
+                var offset=q.transform(new Vector3f(0,end*half,0));
+                var centre=offset.add(p,new Vector3f());
+                if(terrain.project(centre,centre,r,temp)){
+                    p.set(centre).sub(offset);
+                    changed=true;
+                }
+            }
+            if(changed){old.set(p);start.set(p);axes();}
+            return changed;
+        }
         void move(Vector3f shift,float turn) {
             p.rotateY(turn).sub(shift);
             q.rotateLocalY(turn);
@@ -192,6 +208,26 @@ final class FactoryDynamics {
     }
 
     private final State[] bodies, sorted;
+    private FactoryBullet nativeWorld;
+    private FactoryTerrain terrain=FactoryTerrain.EMPTY;
+    private boolean groundEnabled;
+    private final Vector3f normal=new Vector3f();
+    private int javaHits;
+    boolean bulletActive(){return nativeWorld!=null;}
+    int bulletSteps(){return bulletActive()?nativeWorld.ticks:0;}
+    int bulletVersion(){return bulletActive()?326:0;}
+    int terrainBoxes(){return terrain.boxes.length/6;}
+    int groundHits(){return bulletActive()?nativeWorld.groundHits:javaHits;}
+    int clothHits(){return bulletActive()?nativeWorld.clothHits:0;}
+    void terrain(FactoryTerrain boxes){terrain=groundEnabled?boxes:FactoryTerrain.EMPTY;}
+    boolean terrainEnabled(){return groundEnabled;}
+    void close(){if(nativeWorld!=null){nativeWorld.close();nativeWorld=null;}}
+    private void fallback(Throwable cause){
+        close();
+        System.getLogger("factory.mod_@ID@.physics").log(System.Logger.Level.WARNING,
+            "Bullet simulation failed, switching to Java constraints",cause);
+        time=Double.NaN;
+    }
     private final Link[] joints;
     private final FactoryCloth[] cloths;
     private final float[][] bones;
@@ -261,6 +297,18 @@ final class FactoryDynamics {
         }
         cloths=list.toArray(FactoryCloth[]::new);
     }
+    FactoryDynamics(Body[] defs,Joint[] links,Soft[] soft,float[][] bones,float[][] vertices,int[] indices,
+                    int[] counts,String backend,boolean ground,int iterations) {
+        this(defs,links,soft,bones,vertices,indices,counts);
+        groundEnabled=ground;
+        if(!"java".equals(backend)){
+            try{
+                if(FactoryBullet.available())
+                    nativeWorld=new FactoryBullet(bodies,links,soft,vertices,indices,counts,Math.clamp(iterations,4,48));
+            }catch(RuntimeException|LinkageError ex){fallback(ex);}
+        }
+    }
+
     private static float correction(float value,float low,float high,float stiffness,float inverseMass) {
         float target=low<=high ? Math.clamp(value,low,high) : value;
         float c=Math.max(stiffness,0)*DT*DT*inverseMass/PASSES;
@@ -434,7 +482,17 @@ final class FactoryDynamics {
     private void integrate(float fraction) {
         for (State b:bodies) b.predict(fraction);
         for (int pass=0;pass<PASSES;pass++) for (Link joint:joints) constrain(joint);
-        for (State b:bodies) { b.velocity(); b.axes(); }
+        for(State b:bodies){
+            boolean hit=b.movable&&b.def.mode()==1&&terrain.boxes.length>0&&
+                    terrain.project(b.p,b.old,b.radius,normal);
+            b.velocity();
+            if(hit){
+                javaHits++;
+                float speed=normal.dot(b.v);
+                if(speed<0)b.v.fma(-(1+saturate(b.def.bounce()))*speed,normal);
+            }
+            b.axes();
+        }
         Arrays.sort(sorted,BY_X);
         int budget=12000;
         outer:for (int i=0;i<sorted.length;i++) {
@@ -487,10 +545,23 @@ final class FactoryDynamics {
         shift.set((float)(x-x0),(float)(y-y0),(float)(z-z0)).rotateY((float)Math.toRadians(yaw));
         turn=(float)Math.toRadians(Math.IEEEremainder(yaw-yaw0,360));
         reset=!Double.isFinite(elapsed) || elapsed<-.001 || elapsed>.25 || shift.lengthSquared()>16;
+        if(terrain.boxes.length>0)terrain.frame(x,y,z,yaw);
+        if(nativeWorld!=null){
+            try{
+                steps=reset?0:Math.clamp((int)Math.floor(elapsed*60+1e-5),0,SUBSTEPS);
+                nativeWorld.advance(reset,steps,x,y,z,yaw,terrain,impulses);
+                if(reset||steps>0){
+                    time=reset||elapsed*60>SUBSTEPS?seconds:time+steps/60.0;
+                    x0=x;y0=y;z0=z;yaw0=yaw;
+                }
+                driveBones(skin);
+                return;
+            }catch(RuntimeException|LinkageError ex){fallback(ex);reset=true;}
+        }
         steps=0;
         if (reset) {
             time=seconds;
-            for (State b:bodies) b.reset();
+            for(State b:bodies){b.reset();b.resolveInitial(terrain);}
         } else {
             steps=Math.clamp((int)Math.floor(elapsed*60+1e-5),0,SUBSTEPS);
             if (steps>0) {
@@ -514,6 +585,13 @@ final class FactoryDynamics {
     }
 
     void cloth(float[] posed) {
-        for (FactoryCloth cloth:cloths) cloth.solve(posed,bodies,reset,steps,shift,turn);
+        if(nativeWorld!=null){
+            try{nativeWorld.cloth(posed);return;}
+            catch(RuntimeException|LinkageError ex){fallback(ex);reset=true;}
+        }
+        for (FactoryCloth cloth:cloths){
+            cloth.terrain=terrain;
+            cloth.solve(posed,bodies,reset,steps,shift,turn);
+        }
     }
 }

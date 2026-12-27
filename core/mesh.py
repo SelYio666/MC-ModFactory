@@ -189,7 +189,7 @@ def unpack(folder, key):
     return mesh, images
 
 
-def resources(folder, role, assets):
+def resources(folder, role, assets, *, engines=None):
     name = identifier(role['id'])
     mesh, images = unpack(folder, role['mesh'])
     prefix = 'textures/factory_mesh/'+name+'/'
@@ -218,6 +218,8 @@ def resources(folder, role, assets):
             morph['rows'] = []
     for key in ('names','scale','materialNames'):
         mesh.pop(key,None)
+    if engines is not None and (mesh.get('bodies') or mesh.get('soft')):
+        engines.add(mesh.get('engine','bullet'))
     raw = encoded(mesh)
     require(len(raw)<=64*MB,'游戏模型文件过大')
     files[assets+'factory_mesh/'+name+'.json'] = raw
@@ -344,6 +346,7 @@ def cli(root, a):
     folder = studio.folder(a.id)
     q = dict(action='mesh_preview',mid=a.id,role=a.role,rev=digest(folder),no_view=True,
              clip=a.clip,model=a.model,motion=a.motion,height=a.height,fallback=a.fallback,demo=a.demo,
+             engine=a.engine,terrain=a.terrain,solverIterations=a.iterations,
              physics=a.physics,enableIk=a.ik,enableExpressions=a.expressions,cloth=a.cloth,
              static=a.static,motion_only=a.motion_only,aliases=read(a.aliases) if a.aliases else {})
     require(not (a.demo and (a.files or a.motion_only)), '演示请勿同时传入其他文件或仅动作参数')

@@ -148,14 +148,30 @@ def _joint(r, h, scale, origin, bodies):
     require(a != -1 or b != -1, '关节两端不能同时为空')
     pos = _delta(r, scale, origin)
     rot = _angle(r)
+    # PMX 2.1 joints repurpose several limit fields as dimensionless motor settings.
+    start = r.offset
     low, high = _delta(r, scale), _delta(r, scale)
     rlow, rhigh = _angle(r), _angle(r)
     # Reflecting a constrained axis negates AND exchanges its limits. Preserve
     # intentionally inverted limits (the Bullet representation of a free axis).
     low[2], high[2] = high[2], low[2]
     rlow[:2], rhigh[:2] = rhigh[:2], rlow[:2]
+    spring, twist = _floats(r, 3), _floats(r, 3)
+    if kind==3:
+        # Cone: damping, threshold, enable and impulse share the translation slots.
+        # The three angle spans are unsigned. Only the motor target needs reflection.
+        low, high, rlow, rhigh = [list(struct.unpack_from('<3f',r.data,start+i*12)) for i in range(4)]
+        twist[:2] = [-x for x in twist[:2]]
+    elif kind==4:
+        # Slider uses frame X. Angular X changes handedness, linear X changes units.
+        spring[1] *= scale
+        twist[1] *= -1
+        require(abs(spring[1])<=1e7,'滑块目标速度越界')
+    elif kind==5:
+        # Hinge uses the frame Z axis but stores limits in the X slots.
+        rlow[0],rhigh[0] = -rhigh[0],-rlow[0]
     return dict(type=kind, a=a, b=b, pos=pos, rot=rot, min=low, max=high,
-                rmin=rlow, rmax=rhigh, spring=_floats(r, 3), twist=_floats(r, 3))
+                rmin=rlow, rmax=rhigh, spring=spring, twist=twist)
 
 
 def _soft(r, h, scale, vertices, materials, bodies):

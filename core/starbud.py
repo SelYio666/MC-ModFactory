@@ -128,7 +128,7 @@ def demo() -> tuple[bytes, bytes]:
     cols, rows = 5, 10
     for j in range(rows):
         for i in range(cols):
-            p = (-1.20-.36*i-.25*math.sin(.48*j),9.0-.68*j+.12*math.cos(i),.88+.22*j)
+            p = (-1.20-.36*i-.25*math.sin(.48*j),9.0-.96*j+.12*math.cos(i),.88+.57*j)
             vertices.append(pack('<8fBbf', *p, 0.,0.,1., i/(cols-1),j/(rows-1),0,1,1.))
             if j and i:
                 k = first+j*cols+i

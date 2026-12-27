@@ -15,7 +15,7 @@
 
 分享时请遵守 [Minecraft EULA](https://www.minecraft.net/en-us/eula) 与 [Minecraft 使用指南](https://www.minecraft.net/en-us/usage-guidelines)。发布页面需注明项目维护者及有效联系渠道，并明确说明与 Mojang、Microsoft 的关系。
 
-## V2.6 外部服务与示例
+## V2.7 外部服务与示例
 
 星芽演示由本仓库的 core/starbud.py 在内存中生成，按仓库 MIT 许可提供。网格转换可以使用本机安装的 Pillow 将 JPEG、BMP、TGA 等贴图转为 PNG。用户导入的模型、动作、贴图分别遵循原授权。
 
@@ -28,6 +28,12 @@ mariner.model.json 与潮汐剑士新增骨骼和动作由本项目制作。导�
 ## V2.0 角色素材
 
 潮汐剑士与余烬守卫使用本项目的程序化皮肤与自编动作。参考工程的角色、模型、贴图与动作文件未随项目分发。自定义皮肤会进入导出的角色文件和生成的模组，分享前请核对素材授权。
+
+## Bullet 与原生运行库
+
+- Windows x64 的原生库使用 [Bullet](https://github.com/bulletphysics/bullet3) 的 PyBullet 3.2.7 源码包中的核心 C++ 源码，保留 [Bullet 声明](licenses/Bullet.txt)。原生库随使用该引擎的模组打包，MC-ModFactory 的 MIT 声明不改变第三方材料的许可。
+- 编译工具为 Zig 0.13.0。保留 [libc++](licenses/libcxx.txt)、[libc++abi](licenses/libcxxabi.txt)、[libunwind](licenses/libunwind.txt) 和 [MinGW](licenses/mingw.txt) 的随附文件。JNA 由目标游戏环境提供。工作台未打包 Zig、JNA 或 Minecraft 安装文件。
+- 构建方式、源码包校验值和测试命令见[原生适配层](native/README.md)。
 
 ## MC-Factory Toolchain
 

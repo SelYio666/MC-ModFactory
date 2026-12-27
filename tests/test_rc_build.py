@@ -63,7 +63,7 @@ class BuildReceiptTests(unittest.TestCase):
         out = self.run_build()
         report = build.verify(out)
         receipt = read(out/build.RECEIPT)
-        self.assertEqual(report['factory'],'2.6.0')
+        self.assertEqual(report['factory'],'2.7.0')
         self.assertEqual(receipt['scope'],'technical-only')
         self.assertEqual(receipt['assets']['state'],'undeclared')
         self.assertEqual(set(receipt['artifacts']),

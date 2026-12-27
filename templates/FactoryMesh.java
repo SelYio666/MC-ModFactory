@@ -23,7 +23,7 @@ final class FactoryMesh {
     private record Material(int count, float[] rgba, String texture) {}
     private record Clip(float duration, Map<Integer,float[][]> tracks,
                         Map<Integer,float[][]> expressions, Map<Integer,float[][]> ikSwitch) {}
-    private record Model(int version, float[][] bones, float[][] vertices, int[] indices,
+    private record Model(String engine, Boolean terrain, Integer solverIterations, int version, float[][] bones, float[][] vertices, int[] indices,
                          Material[] materials, Map<String,Clip> animations, Integer grip,
                          Map<Integer,float[]> deform, FactoryMorph.Morph[] morphs, float[][] grants,
                          FactoryIk.Chain[] ik, FactoryIk.Chain[] afterIk, FactoryDynamics.Body[] bodies,
@@ -48,7 +48,8 @@ final class FactoryMesh {
     private float lastSeconds=Float.NaN;
 
     private FactoryDynamics simulation() {
-        return new FactoryDynamics(model.bodies,model.joints,model.soft,model.bones,model.vertices,model.indices,counts);
+        return new FactoryDynamics(model.bodies,model.joints,model.soft,model.bones,model.vertices,model.indices,counts,
+                model.engine,!Boolean.FALSE.equals(model.terrain),model.solverIterations==null?14:model.solverIterations);
     }
 
     private static int validateCurves(Map<Integer,float[][]> map, int count, float duration, int remaining) {
@@ -65,7 +66,11 @@ final class FactoryMesh {
         }
         return remaining;
     }
-    static void clear() { CACHE.clear(); }
+    private static java.lang.ref.WeakReference<Object> levelRef=new java.lang.ref.WeakReference<>(null);
+    static void clear() {
+        for(var entry:CACHE.values())entry.ifPresent(m->m.simulations.values().forEach(FactoryDynamics::close));
+        CACHE.clear();FactoryGround.clear();
+    }
 
     private static Optional<FactoryMesh> load(String id) {
         var path = ResourceLocation.fromNamespaceAndPath(FactoryMod.ID, "factory_mesh/"+id+".json");
@@ -270,6 +275,7 @@ final class FactoryMesh {
         float dt=event.getPartialTick();
         boolean enabled=model.version>=2 && (model.bodies.length>0 || model.soft.length>0);
         var dynamics=enabled?simulations.computeIfAbsent(p,k->simulation()):null;
+        if(dynamics!=null&&dynamics.terrainEnabled())dynamics.terrain(FactoryGround.sample(p));
         evaluate(clip,seconds,dynamics,(p.level().getGameTime()+(double)dt)/20,
             Mth.lerp(dt,p.xo,p.getX()),Mth.lerp(dt,p.yo,p.getY()),Mth.lerp(dt,p.zo,p.getZ()),
             Mth.rotLerp(dt,p.yBodyRotO,p.yBodyRot));
@@ -348,6 +354,8 @@ final class FactoryMesh {
     }
 
     static boolean render(RenderPlayerEvent.Pre event, String id, FactoryRoles.Frame frame) {
+        var level=event.getEntity().level();
+        if(levelRef.get()!=level){clear();levelRef=new java.lang.ref.WeakReference<>(level);}
         var mesh = CACHE.computeIfAbsent(id, FactoryMesh::load).orElse(null);
         if (mesh == null) return false;
         mesh.animate(event, frame);

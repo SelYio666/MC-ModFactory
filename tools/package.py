@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 from core.toolchain import wrapper_files
 from core.schema import require
 
-NAME = 'MC-ModFactory-2.6.0'
+NAME = 'MC-ModFactory-2.7.0'
 FILES = ROOT/'tools'/'release-files.txt'
 
 
@@ -29,7 +29,10 @@ def collect():
         f = ROOT/name
         require(f.resolve()==f and f.is_file(), 'missing or linked file '+name)
         raw = f.read_bytes()
-        if name != 'gradle/wrapper/gradle-wrapper.jar':
+        if name=='native/factorybullet.dll':
+            from core.native_lib import checked_binary
+            checked_binary(ROOT)
+        elif name != 'gradle/wrapper/gradle-wrapper.jar':
             text = raw.decode('utf8').replace('\r\n','\n')
             require(not re.search(r'(?i)([a-z]:[\\/]((c-migrated[\\/])?users|documents and settings)[\\/]|/(home|Users)/[^/ ]+/|-{5}BEGIN [A-Z0-9 ]*PRIVATE KEY-{5}|gh[pousr]_[a-z0-9]{30,})',text), 'review '+name)
             if name.endswith(('.bat','.cmd')):
@@ -42,11 +45,15 @@ def collect():
              'templates/FactorySmokeGear.java','PLUGINS.md','examples/aurora.json',
              'templates/FactoryRig.java','templates/FactorySkill.java','templates/FactoryMotion.java',
              'templates/FactorySmokeSkill.java','core/models.py','ui/studio.js','ui/viewport.js','ui/studio.css',
+             'core/native_lib.py','native/Bridge.cpp','native/Joints.hpp','native/Cloth.hpp','native/build.py','native/check_native.py','native/check_cloth.py','native/README.md',
+             'native/factorybullet.dll','native/factorybullet.sha256','templates/FactoryBullet.java',
+             'templates/FactoryGround.java','templates/FactoryTerrain.java','templates/FactorySoft.java',
+             'licenses/Bullet.txt','licenses/libcxx.txt','licenses/libcxxabi.txt','licenses/libunwind.txt','licenses/mingw.txt',
              'core/mmd.py','core/mmd_sections.py','tests/test_dynamics.py','tests/test_mmd_sections.py',
              'templates/FactoryDynamics.java','templates/FactoryCloth.java','templates/FactoryIk.java',
              'templates/FactorySkinning.java','templates/FactoryMorph.java','tools/check_motion.py',
              'tests/motion/IkCheck.java','tests/motion/SkinningCheck.java','tests/motion/DynamicsCheck.java',
-             'tests/motion/AdvancedCheck.java','tools/lan/Check-Run.ps1','tools/lan/Prepare-Server.ps1','tools/lan/README.md',
+             'tests/motion/AdvancedCheck.java','tests/motion/BulletCheck.java','tests/motion/SoftCheck.java','tests/motion/TerrainCheck.java','tests/test_bullet.py','tools/lan/Check-Run.ps1','tools/lan/Prepare-Server.ps1','tools/lan/README.md',
              'MESH.md','core/mesh.py','core/pmx_mesh.py','core/starbud.py','core/texture_resolver.py',
              'core/vmd_motion.py','templates/FactoryMesh.java','tests/test_pmx_mesh.py','tests/test_mesh.py',
              'ui/mesh.js','ui/mesh.css','core/roles.py','templates/FactoryRoles.java','templates/FactoryRoleClient.java',

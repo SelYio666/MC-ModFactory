@@ -97,12 +97,18 @@ class PmxSections(unittest.TestCase):
         self.assertEqual(b['rot'],[-1,-2,3])
         for i,j in enumerate(info['joints']):
             self.assertEqual((j['type'],j['a'],j['b']),(i,0,-1))
+            if i==3:
+                self.assertEqual(j['min'],[-2,-4,-6])
+                self.assertEqual(j['max'],[8,10,12])
+                self.assertEqual(j['rmin'],[-1,-2,-3])
+                self.assertEqual(j['twist'],[-4,-5,6])
+                continue
             self.assertEqual(j['min'],[-1,-2,-6])
             self.assertEqual(j['max'],[4,5,3])
-            self.assertEqual(j['rmin'],[-4,-5,-3])
-            self.assertEqual(j['rmax'],[1,2,6])
-            self.assertEqual(j['spring'],[3,2,1])
-            self.assertEqual(j['twist'],[4,5,6])
+            self.assertEqual(j['rmin'],[-1 if i==5 else -4,-5,-3])
+            self.assertEqual(j['rmax'],[4 if i==5 else 1,2,6])
+            self.assertEqual(j['spring'],[3,1 if i==4 else 2,1])
+            self.assertEqual(j['twist'],[4,-5 if i==4 else 5,6])
 
     def test_soft_and_legacy(self):
         self.assertEqual(parse(tail(version=2),2.)['soft'],[])

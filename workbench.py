@@ -83,7 +83,7 @@ if __name__=='__main__':
     args = ap.parse_args()
     with server(args.port) as http:
         url = 'http://'+http.host+'/'
-        print('MC-ModFactory V2.6   '+url+'\n请保留此窗口，退出请在工作台中点击电源按钮或按 Ctrl+C。',flush=True)
+        print('MC-ModFactory V2.7   '+url+'\n请保留此窗口，退出请在工作台中点击电源按钮或按 Ctrl+C。',flush=True)
         if not args.no_browser:
             webbrowser.open(url)
         try:

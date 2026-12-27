@@ -152,6 +152,8 @@ def render(folder):
             assertions.append(f'test.assertTrue(BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse("{key}")), "{key} item");')
             add(entries[-1], ['project'], ('方块 ' if block else '物品 ') + key, payload)
     sources = {}
+    ctx['BULLET_HASH']='disabled'
+    engines=set()
     extensions = []
     extra = []
     tags = {}
@@ -161,7 +163,7 @@ def render(folder):
     if roles:
         from .roles import skin as role_skin, source
         extra.extend(['FactoryRoles','FactoryRoleClient','FactorySmokeRoles','FactoryRelay','FactoryAvatar','FactoryMesh','FactoryMorph','FactorySkinning',
-                      'FactoryDynamics','FactoryCloth','FactoryIk'])
+                      'FactoryDynamics','FactoryCloth','FactoryIk','FactoryGround','FactoryTerrain','FactorySoft','FactoryBullet'])
         if not p.get('mobs'):extra.append('FactoryRig')
         ctx['ROLE_DURATION']='FactoryRelay.duration(p,ticks)'
         ctx['ROLE_BANK']='if(FactoryRelay.active(p))return FactoryRelay.bank(p);'
@@ -204,7 +206,13 @@ def render(folder):
         for r in roles:
             if 'mesh' in r:
                 from .mesh import resources
-                sources.update(resources(folder, r, assets))
+                sources.update(resources(folder,r,assets,engines=engines))
+                if 'bullet' in engines and ctx['BULLET_HASH']=='disabled':
+                    from .native_lib import checked_binary
+                    binary,ctx['BULLET_HASH']=checked_binary(TEMPLATES.parent)
+                    sources[root+'factory/mod_'+mid+'/factorybullet.dll']=binary
+                    for notice in ('Bullet.txt','libcxx.txt','libcxxabi.txt','libunwind.txt','mingw.txt'):
+                        sources[root+'META-INF/licenses/'+notice]=(TEMPLATES.parent/'licenses'/notice).read_bytes()
             if 'model' in r:
                 name=r['id']
                 model,image=material(r['model'],64,sources,assets,'characters',name)

@@ -1,4 +1,4 @@
-"""MC-ModFactory 2.6 | Python 3.11+"""
+"""MC-ModFactory 2.7 | Python 3.11+"""
 import argparse
 import os
 import subprocess
@@ -179,7 +179,7 @@ def desktop(path,edit=False):
 def menu():
     while True:
         try:
-            print('\nMC-ModFactory V2.6     Minecraft 1.21.1  /  NeoForge 21.1.268')
+            print('\nMC-ModFactory V2.7     Minecraft 1.21.1  /  NeoForge 21.1.268')
             names = projects()
             print('项目  ' + '   '.join(names))
             print('1 新建项目   2 添加内容   3 编辑配置   4 检查项目   5 生成源码')
@@ -212,7 +212,7 @@ def menu():
 
 
 def main():
-    ap = argparse.ArgumentParser(description='MC-ModFactory V2.6 · NeoForge 1.21.1')
+    ap = argparse.ArgumentParser(description='MC-ModFactory V2.7 · NeoForge 1.21.1')
     sub = ap.add_subparsers(dest='cmd')
     sub.add_parser('menu',help='中文菜单')
     sub.add_parser('doctor',help='检查环境')
@@ -232,6 +232,9 @@ def main():
     which.add_argument('--motion-only',action='store_true',help='仅替换已绑定模型的指定动作')
     mesh.add_argument('--demo',action='store_true',help='原创星芽演示')
     mesh.add_argument('--fallback',action='store_true',help='缺图时保留材质色')
+    mesh.add_argument('--engine',choices=('bullet','java'),help='Bullet 原生引擎或 Java 后备模拟')
+    mesh.add_argument('--terrain',action=argparse.BooleanOptionalAction,default=None,help='Minecraft 地形碰撞')
+    mesh.add_argument('--iterations',type=int,help='Bullet 约束迭代次数 4–48')
     mesh.add_argument('--physics',choices=('full','rigid','off'),help='完整、仅刚体或关闭物理')
     mesh.add_argument('--cloth',type=int,help='按材质序号自动建立固定上边缘的布料，从 0 开始')
     mesh.add_argument('--ik',action=argparse.BooleanOptionalAction,default=None)

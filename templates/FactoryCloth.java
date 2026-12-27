@@ -345,6 +345,8 @@ final class FactoryCloth {
         }
     }
 
+    FactoryTerrain terrain=FactoryTerrain.EMPTY;
+    private final Vector3f groundNormal=new Vector3f();
     void solve(float[] posed,State[] bodies,boolean reset,int steps,Vector3f shift,float turn) {
         targets(posed,reset || !initialized,steps,shift,turn);
         if (reset) for (Cluster patch:patches) patch.rotation.identity();
@@ -363,6 +365,8 @@ final class FactoryCloth {
             conserveVolume();
             separate();
             contacts(bodies);
+            if(terrain.boxes.length>0) for(Node node:nodes)
+                if(!node.fixed())terrain.project(node.p,node.last,radius,groundNormal);
             for (Node a:nodes) {
                 if (!a.p.isFinite() || a.p.distanceSquared(a.goal)>64) {
                     a.p.set(a.goal); a.speed.zero();
