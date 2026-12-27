@@ -4,6 +4,9 @@
 
 | 位置 | 分工 |
 |---|---|
+| core/wizard.py、ui/wizard.* | 新建项目、模板校验与向导 |
+| core/autopilot.py、ui/autopilot.js | 自动批次状态、授权与构建核验 |
+| 一键安装.cmd、tools/install.ps1 | Windows 当前用户安装、运行环境、首次测试 |
 | workbench.py、core/studio.py、ui | 本机工作台、项目写入、后台任务和图形界面 |
 | core/ai_studio.py、core/foreman.py | 工单、入口探测、受控提交、取回和会话级自动诊断 |
 | core/ai_inputs.py、core/ai_roles.py、core/ai_motion.py、core/ai_gear.py、core/ai_logs.py | 生成约束、校验、模型动作和日志筛选 |

@@ -2,6 +2,10 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const main=$('#main'), modal=$('#modal'), pop=$('#pop'), side=$('aside');
 const paths={
+ spark:'m10 3 2.4 7.1L19 13l-6.6 2.3L10 22l-2.4-6.7L1 13l6.6-2.9L10 3ZM19 1v6m-3-3h6M20 17v4m-2-2h4',
+ wand:'M4 20 2 18 15 5l3 3L5 21ZM12 8l3 3M6 2v5M3.5 4.5h5M19 12v6m-3-3h6M20 1v3m-1.5-1.5h3',
+ tools:'M3 4h18v12H3zM8 20h8m-4-4v4M7 8l2 2-2 2m5 0h4',
+ arrow:'M4 12h16m-6-6 6 6-6 6',
  flow:'M3 3h6v6H3zM15 15h6v6h-6zM15 3h6v6h-6zM9 6h6M12 6v12h3',
  hero:'M12 2 5 5v8l7 4 7-4V5zM5 5l7 4 7-4M12 9v8M4 22v-3l4-2m12 5v-3l-4-2',
  sword:'M4 20 16 8m-5 9-5-5M9 9l6-6 6-1-1 6-9 9-4-4zM3 18l3 3',
@@ -42,7 +46,7 @@ const clone=v=>structuredClone(v), str=v=>JSON.stringify(v,null,2);
 const btn=(act,text,icon='',cls='',attrs='')=>`<button type="button" data-act="${act}" class="${cls}" ${attrs}>${icon?ic(icon):''}${text}</button>`;
 const bare=(act,icon,label)=>btn(act,'',icon,'plain',`title="${label}" aria-label="${label}"`);
 const sprite=(src,alt='')=>src?`<img src="${esc(src)}" alt="${esc(alt)}">`:ic('cube');
-const kinds={mesh:'模型与动作转换',production:'多 AI 生产中心',home:'项目首页',characters:'角色',weapons:'武器',armor:'护甲',mobs:'生物',items:'物品',blocks:'方块',recipes:'配方',settings:'项目设置',history:'构建记录'};
+const kinds={wizard:'新手制作向导',mesh:'模型与动作转换',production:'多 AI 生产中心',home:'项目首页',characters:'角色',weapons:'武器',armor:'护甲',mobs:'生物',items:'物品',blocks:'方块',recipes:'配方',settings:'项目设置',history:'构建记录'};
 const types={shaped:'有序合成',shapeless:'无序合成',smelting:'熔炉',blasting:'高炉',smoking:'烟熏炉',campfire_cooking:'营火'};
 const modes={build:'构建 JAR',generate:'生成源码',test:'构建并测试'};
 const symbols={characters:'hero',weapons:'sword',armor:'armor',mobs:'mob',items:'gem',blocks:'cube',recipes:'grid',food:'food',settings:'settings',history:'history'};
@@ -114,14 +118,14 @@ function apply(data){
 }
 async function load(id){
  const data=await api('load',{mid:id});
- apply(data);$('#meshTab').disabled=false;$('#search').value='';closed=new Set(P.weapons.length?['items','blocks','recipes','armor','mobs']:[]);
+ apply(data);document.body.classList.remove('boot');$('#meshTab').disabled=false;$('#search').value='';closed=new Set(P.weapons.length?['items','blocks','recipes','armor','mobs']:[]);
  if(P.characters.length)closed.add('weapons');
  select('home');
 }
 function select(g,i=-1,newDraft=null,tab='edit'){
  if(g==='characters')resetHero();
  airTrack=false;branchIndex=-1;special='ultimate';kind=g;index=i;view=tab;zoom=10;textureEdit=undefined;dirty=false;
- if(g==='history'||g==='home'||g==='mesh'||g==='production')draft={};
+ if(g==='wizard'||g==='history'||g==='home'||g==='mesh'||g==='production')draft={};
  else if(g==='settings')draft={name:P.name,en:P.en||'',version:P.version,license:P.license||'All Rights Reserved'};
  else draft=clone(newDraft||P[g][i]);
  closed.delete(g);tree();side.classList.remove('show');main.scrollTop=0;
@@ -223,6 +227,9 @@ function draw(){
  $('#home').setAttribute('aria-current',kind==='home'?'page':'false');
  $('#factory').setAttribute('aria-current',kind==='production'?'page':'false');
  $('#meshTab').setAttribute('aria-current',kind==='mesh'?'page':'false');
+ $('#wizardTab').setAttribute('aria-current',kind==='wizard'?'page':'false');
+ main.dataset.view=kind;
+ if(kind==='wizard'){Promise.resolve(wizardView()).catch(error);return}
  if(kind==='mesh'){meshView();return}
  if(kind==='production'){productionView().catch(error);return}
  if(kind==='home'){homeView();return}
@@ -328,8 +335,14 @@ async function build(mode,online=false){
  ensureSaved();task=await api('build',{mode,online});modal.close();select('history');await poll();
 }
 function envDialog(){
- const text=[info.doctor.java,info.doctor.gradle].filter(Boolean).join('\n')||'需要 64 位 JDK 21。请配置 JAVA_HOME 或使用命令行菜单 9。';
- dialog('构建环境',`<p>${esc(info.doctor.msg)}</p><pre>${esc(text)}</pre><p>物品索引${info.catalog.length?'已就绪':'待生成'}。联网初始化会下载 Gradle 与所需依赖，编译并测试当前项目，成功后更新原版物品索引。</p><div class="actions row">${btn('doctor','重新检测')}<div class="grow"></div>${btn('online','联网初始化并测试','play','primary')}</div>`);
+ const d=info.doctor;
+ dialog('环境配置',`<p>${esc(d.msg)}</p>
+ <div class="envLine">${ic('tools')} Python <small>正在运行</small></div>
+ <div class="envLine">${ic('code')} JDK 21 <small>${d.java?'已检测':'待安装'}</small><code>${esc(d.java||'请解压完整发行包，双击一键安装.cmd 自动配置')}</code></div>
+ <div class="envLine">${ic('hammer')} Gradle 9.2.1 <small>${d.ok?'已检测':'待初始化'}</small><code>${esc(d.gradle||'随包提供 Gradle Wrapper')}</code></div>
+ <div class="envLine">${ic('cube')} 原版物品索引 <small>${info.catalog.length?info.catalog.length+' 项':'待生成'}</small></div>
+ <p>联网初始化会下载缺少的依赖，编译当前项目并运行 GameTest。仅编辑项目和生成源码时可跳过。</p>
+ <div class="actions row">${btn('doctor','重新检测')}<div class="grow"></div>${btn('online','联网初始化并测试','play','primary',d.java?'':'disabled')}</div>`);
 }
 function chooseColor(c){
  mark(); $('.hex').value=c;
@@ -341,19 +354,28 @@ function chooseColor(c){
 async function click(el){
  const {act,group,i,value,run}=el.dataset;
  if(act.startsWith('mesh_'))return meshAction(act);
+ if(act.startsWith('auto_'))return autoAction(act,el);
  if(act.startsWith('prod_'))return productionAction(act,el);
  switch(act){
   case 'ai':ensureSaved();await openAIStudio(({weapons:'weapon',mobs:'mob',history:'diagnose'})[kind]||'character');break;
   case 'aiLog':ensureSaved();await openAIStudio('diagnose',await api('ai_log',{run}));break;
   case 'aiRead':ensureSaved();await openAIStudio('diagnose','',el.dataset.job);break;
   case 'side':side.classList.toggle('show');break;
+  case 'hideSide':side.classList.remove('show');break;
+  case 'commands':openCommands();break;
+  case 'wizard':
+   if(!guard())break;
+   if(modal.open)modal.close();
+   if(P)select('wizard');
+   else{kind='wizard';side.classList.remove('show');await wizardView();}
+   break;
   case 'close':modal.close();break;
   case 'quit':
    if(!guard()||!confirm('关闭本机工作台服务？'))return;
    await api('quit');dirty=false;
    document.body.innerHTML='<main><h1>工作台已关闭</h1><p>现在可以关闭此标签页。</p></main>';break;
   case 'switch':
-   popup(el,info.projects.map(p=>btn('load',esc(p.name),p.id===mid?'tick':'folder','plain',`data-value="${esc(p.id)}"`)).join('')+btn('new','新建项目','plus','plain'));break;
+   popup(el,info.projects.map(p=>btn('load',esc(p.name),p.id===mid?'tick':'folder','plain',`data-value="${esc(p.id)}"`)).join('')+btn('wizard','新手制作向导','wand','plain')+btn('new','快速新建','plus','plain'));break;
   case 'load':if(guard())await load(value);break;
   case 'new':if(guard())dialog('新建模组项目',`<p>新项目包含晶石、晶石灯和两条示例配方。</p><div class="fields"><label class="wide">模组名称<input id="newName" placeholder="青晶工坊"></label><label class="wide">项目 ID<input id="newId" placeholder="tealcraft" class="mono"></label></div><p>使用 2–32 位小写字母、数字和下划线，以字母开头。</p><div class="actions row"><div class="grow"></div>${btn('close','取消')}${btn('create','创建项目','plus','primary')}</div>`);break;
   case 'create':{
@@ -474,6 +496,7 @@ main.addEventListener('change',e=>{
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){pop.hidden=true;side.classList.remove('show')}
  if(modal.open)return;
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&P&&!working){e.preventDefault();openCommands();return}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){
   e.preventDefault();if(dirty)save().catch(error);
  }
@@ -486,5 +509,5 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
  await overview();await poll();
  const first=info.projects.find(x=>x.id===location.hash.slice(1))||info.projects.find(x=>x.id==='sunmint')||info.projects[0];
  if(first)await load(first.id);
- else{main.innerHTML=btn('new','新建项目','plus','primary');$('#switch').textContent='新建项目'}
+ else{$('#switch').textContent='新建项目';kind='wizard';await wizardView()}
 })().catch(error);

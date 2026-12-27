@@ -7,7 +7,7 @@ param(
     [string] $Report
 )
 $ErrorActionPreference='Stop'
-$modVersion='2.9.0'
+$modVersion='3.0.0'
 $jar="sunmint-$modVersion.jar"
 $jarPattern=[regex]::Escape($jar)
 $versionPattern=[regex]::Escape($modVersion)
@@ -28,7 +28,7 @@ if ($Role -eq 'Kit') {
 if (!$Instance) { throw 'Set -Instance to the server or game directory' }
 $mods=Join-Path $Instance 'mods'
 $copies=@(Get-ChildItem -LiteralPath $mods -File -Filter 'sunmint*.jar')
-if ($copies.Count -ne 1 -or $copies[0].Name -notin @($jar,'sunmint.jar')) { throw 'Use exactly one sunmint-2.9.0.jar in mods' }
+if ($copies.Count -ne 1 -or $copies[0].Name -notin @($jar,'sunmint.jar')) { throw 'Use exactly one sunmint-3.0.0.jar in mods' }
 $hash=(Get-FileHash -LiteralPath $copies[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
 if ($hash -ne $expected) { throw 'Wrong mod SHA-256' }
 $data=[ordered]@{role=$Role; utc=[datetime]::UtcNow.ToString('o'); java=$version; sha256=$hash}

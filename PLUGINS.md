@@ -1,4 +1,4 @@
-# V2.9 插件与资源制作指南
+# V3.0 插件与资源制作指南
 
 [日冕战技插件](examples/solstice.plugin.json)提供三贴图武器和生物、闪避、蓄力与大招。新增 sheets、persist、dodge、charge、ultimate。详见[进阶战技与贴图](ADVANCED.md)。
 

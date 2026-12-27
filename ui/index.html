@@ -1,28 +1,31 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="factory" content="__TOKEN__"><title>MC-ModFactory · 模组工作台</title>
-<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/studio.css"><link rel="stylesheet" href="/arts.css"><link rel="stylesheet" href="/hero.css"><link rel="stylesheet" href="/ai.css"><link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/production.css"><link rel="stylesheet" href="/mesh.css"><link rel="icon" href="/logo.svg"></head>
-<body>
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/studio.css"><link rel="stylesheet" href="/arts.css"><link rel="stylesheet" href="/hero.css"><link rel="stylesheet" href="/ai.css"><link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/production.css"><link rel="stylesheet" href="/mesh.css"><link rel="stylesheet" href="/wizard.css"><link rel="stylesheet" href="/shell.css"><link rel="icon" href="/logo.svg"></head>
+<body class="boot">
 <header>
-<div class="brand"><img src="/logo.svg" alt="">MC-ModFactory <small>V2.9</small></div>
+<div class="brand"><img src="/logo.svg" alt="">MC-ModFactory <small>V3.0</small></div>
 <button data-act="side" class="mobile plain" data-icon="menu" aria-label="项目资源"></button>
 <div class="crumb" id="crumb"></div><div class="grow"></div>
-<button data-act="ai" aria-label="AI 助手" class="ai-open">✦ AI 助手</button>
+<button data-act="commands" class="cmd-open" title="快速查找" aria-label="快速查找" data-icon="search">查找 <kbd>Ctrl K</kbd></button>
+<button data-act="ai" aria-label="AI 助手" class="ai-open" data-icon="spark">AI 助手</button>
 <button data-act="check" aria-label="检查项目" data-icon="check" class="check">检查项目</button>
 <div class="split"><button class="primary" data-act="build" data-icon="hammer">构建 JAR</button><button class="primary" data-act="buildmenu" data-icon="down" aria-label="更多构建方式"></button></div>
 <button class="plain quit" data-act="quit" data-icon="power" title="关闭工作台" aria-label="关闭工作台"></button>
 </header>
 <aside id="side">
-<button id="switch" data-act="switch"></button>
+<button id="switch" aria-label="切换项目" data-act="switch"></button>
 <button id="home" data-act="home" data-icon="grid">项目首页</button>
+<button id="wizardTab" data-act="wizard" data-icon="wand">新手制作向导</button>
 <button id="factory" data-act="production" data-icon="flow">多 AI 生产中心</button>
 <button id="meshTab" disabled data-act="mesh" data-icon="cube">模型与动作转换</button>
 <div class="resources"><b>项目资源</b><button class="plain" data-icon="plus" data-act="add" title="添加资源" aria-label="添加资源"></button></div>
 <label class="search"><span data-icon="search"></span><input id="search" placeholder="搜索名称或 ID" autocomplete="off"><kbd>/</kbd></label>
 <nav id="tree"></nav>
-<div class="asidefoot"><button data-act="plugins" data-icon="plugin">插件管理</button><button data-act="history" data-icon="history">构建记录</button><button data-act="settings" data-icon="settings">项目设置</button></div>
+<div class="asidefoot"><button data-act="env" data-icon="tools">环境配置</button><button data-act="plugins" data-icon="plugin">插件管理</button><button data-act="history" data-icon="history">构建记录</button><button data-act="settings" data-icon="settings">项目设置</button></div>
 </aside>
 <main id="main"><p>正在读取本地项目…</p></main>
 <footer><button data-act="env" id="env"></button><span class="sep"></span><span data-icon="cube">Minecraft 1.21.1</span><span>NeoForge 21.1.268</span><div class="grow"></div><button id="status" data-act="history"></button></footer>
+<button id="drawerClose" class="plain" data-act="hideSide" aria-label="收起侧栏"></button>
 <div id="pop" hidden></div><dialog id="modal"></dialog><div id="toast" role="status"></div>
-<script src="/gear.js"></script><script src="/viewport.js"></script><script src="/combat.js"></script><script src="/studio.js"></script><script src="/arts.js"></script><script src="/actions.js"></script><script src="/hero.js"></script><script src="/relay.js"></script><script src="/ai.js"></script><script src="/home.js"></script><script src="/production.js"></script><script src="/physics.js"></script><script src="/preview_ik.js"></script><script src="/preview_skin.js"></script><script src="/renderer.js"></script><script src="/mesh.js"></script><script src="/app.js"></script></body></html>
+<script src="/gear.js"></script><script src="/viewport.js"></script><script src="/combat.js"></script><script src="/studio.js"></script><script src="/arts.js"></script><script src="/actions.js"></script><script src="/hero.js"></script><script src="/relay.js"></script><script src="/ai.js"></script><script src="/home.js"></script><script src="/production.js"></script><script src="/physics.js"></script><script src="/preview_ik.js"></script><script src="/preview_skin.js"></script><script src="/renderer.js"></script><script src="/mesh.js"></script><script src="/wizard.js"></script><script src="/autopilot.js"></script><script src="/command.js"></script><script src="/app.js"></script></body></html>

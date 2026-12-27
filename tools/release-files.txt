@@ -9,6 +9,7 @@ ARTS.md
 CHANGELOG.md
 CHARACTERS.md
 CONTRIBUTING.md
+INSTALL.md
 INTERCHANGE.md
 LICENSE
 MESH.md
@@ -29,6 +30,7 @@ core/ai_motion.py
 core/ai_roles.py
 core/ai_studio.py
 core/arts.py
+core/autopilot.py
 core/build.py
 core/extensions.py
 core/foreman.py
@@ -58,6 +60,7 @@ core/textures.py
 core/toolchain.py
 core/uv.py
 core/vmd_motion.py
+core/wizard.py
 examples/aurora.arts.json
 examples/aurora.json
 examples/cascade.combo.json
@@ -162,12 +165,15 @@ tests/test_advanced.py
 tests/test_ai_inputs.py
 tests/test_ai_studio.py
 tests/test_arts.py
+tests/test_autopilot30.py
 tests/test_beta.py
 tests/test_bullet.py
 tests/test_dynamics.py
 tests/test_extensions.py
 tests/test_factory.py
+tests/test_install30.py
 tests/test_interchange.py
+tests/test_kimi30.py
 tests/test_live_preview.py
 tests/test_matching28.py
 tests/test_matching29.py
@@ -182,6 +188,7 @@ tests/test_relay.py
 tests/test_release.py
 tests/test_roles.py
 tests/test_studio.py
+tests/test_wizard30.py
 toolchain/.gitignore
 toolchain/LICENSE
 toolchain/README.md
@@ -266,6 +273,7 @@ toolchain/vendor/mc_factory/schemas/ticket.schema.json
 toolchain/vendor/mc_factory/schemas/vfx.schema.json
 toolchain/vendor/mc_factory/schemas/weapon.schema.json
 tools/check_motion.py
+tools/install.ps1
 tools/lan/Check-Run.ps1
 tools/lan/Prepare-Server.ps1
 tools/lan/README.md
@@ -278,7 +286,10 @@ ui/ai.js
 ui/app.js
 ui/arts.css
 ui/arts.js
+ui/autopilot.js
 ui/combat.js
+ui/command.js
+ui/forge.svg
 ui/gear.js
 ui/hero.css
 ui/hero.js
@@ -295,10 +306,14 @@ ui/production.css
 ui/production.js
 ui/relay.js
 ui/renderer.js
+ui/shell.css
 ui/studio.css
 ui/studio.js
 ui/style.css
 ui/viewport.js
+ui/wizard.css
+ui/wizard.js
 workbench.py
+一键安装.cmd
 启动 MC-ModFactory.cmd
 启动 命令行.cmd

@@ -38,12 +38,14 @@ def environment(root, online=False, inspect=False):
     workshop = Path(configured).expanduser().resolve() if configured else root.parent/'MC-Workshop'
     if configured:
         require(workshop.is_dir(), '配置的 MC-Workshop 不存在，请修正 local.json 或 FACTORY_WORKSHOP')
-    use_workshop = bool(configured) or (workshop/'jdk21').is_dir()
+    use_workshop = bool(configured) or (not local.get('jdk') and (workshop/'jdk21').is_dir())
     if use_workshop:
         env['JAVA_HOME'] = str(workshop/'jdk21')
         env['GRADLE_USER_HOME'] = str(workshop/'.cache')
     elif local.get('jdk'):
         env['JAVA_HOME'] = str(Path(local['jdk']).expanduser().resolve())
+        if (root/'.local'/'installed-v3').is_file():
+            env['GRADLE_USER_HOME'] = str(root/'.local'/'gradle')
     elif not env.get('JAVA_HOME') and shutil.which('javac'):
         env['JAVA_HOME'] = str(Path(shutil.which('javac')).resolve().parents[1])
     hint = '请安装 64 位 JDK 21，并设置 JAVA_HOME 或使用菜单 9 配置 JDK 目录'

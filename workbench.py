@@ -8,7 +8,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from core.studio import Studio, ROOT, pretty, require
 
 WEB = ROOT/'ui'
-PAGES = {'/renderer.js':('renderer.js','text/javascript'),
+PAGES = {'/forge.svg':('forge.svg','image/svg+xml'), '/shell.css':('shell.css','text/css'),
+         '/wizard.js':('wizard.js','text/javascript'), '/wizard.css':('wizard.css','text/css'),
+         '/autopilot.js':('autopilot.js','text/javascript'), '/command.js':('command.js','text/javascript'),
+         '/renderer.js':('renderer.js','text/javascript'),
          '/preview_ik.js':('preview_ik.js','text/javascript'), '/preview_skin.js':('preview_skin.js','text/javascript'),
          '/physics.js':('physics.js','text/javascript'), '/mesh.js':('mesh.js','text/javascript'), '/mesh.css':('mesh.css','text/css'), '/production.js':('production.js','text/javascript'), '/production.css':('production.css','text/css'),
          '/home.js':('home.js','text/javascript'), '/home.css':('home.css','text/css'),
@@ -55,9 +58,17 @@ class Handler(BaseHTTPRequestHandler):
             converting = q['action'] in ('mesh_preview','mesh_current')
             require(size<=12*1024*1024 or converting,'请求过大')
             if q['action']=='quit':
+                require(not self.server.studio.autopilot.busy(),'请先停止自动制作或等待完成')
                 require(self.server.studio.status().get('state')!='running','请先等待构建完成')
                 result = True
                 threading.Thread(target=self.server.shutdown,daemon=True).start()
+            elif q['action']=='wizard_icons':
+                from core.wizard import template_icons
+                result = template_icons()
+            elif q['action'] in ('wizard_preview','wizard_create'):
+                from core.wizard import dispatch
+                with self.server.studio.lock:
+                    result = dispatch(self.server.studio,q)
             elif q['action']=='physics_frame':
                 require(size <= 2*1024*1024, '物理预览帧过大')
                 result = self.server.live.frame(q)
@@ -82,6 +93,8 @@ class Handler(BaseHTTPRequestHandler):
 
 class LocalServer(ThreadingHTTPServer):
     def server_close(self):
+        if hasattr(self, 'studio'):
+            self.studio.autopilot.shutdown()
         if hasattr(self, 'live'):
             self.live.close()
         super().server_close()
@@ -104,7 +117,7 @@ if __name__=='__main__':
     args = ap.parse_args()
     with server(args.port) as http:
         url = 'http://'+http.host+'/'
-        print('MC-ModFactory V2.9   '+url+'\n请保留此窗口，退出请在工作台中点击电源按钮或按 Ctrl+C。',flush=True)
+        print('MC-ModFactory V3.0   '+url+'\n请保留此窗口，退出请在工作台中点击电源按钮或按 Ctrl+C。',flush=True)
         if not args.no_browser:
             webbrowser.open(url)
         try:

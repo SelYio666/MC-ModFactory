@@ -58,6 +58,8 @@ class Studio:
         self.assistant=Assistant(self)
         from .production import Production
         self.production = Production(self)
+        from .autopilot import Autopilot
+        self.autopilot = Autopilot(self)
         self.mesh_previews = {}
         self.job = {}
         self.current = None
@@ -166,33 +168,45 @@ class Studio:
                     out['log']=file.read().decode('utf8','replace')
         return out
 
-    def run(self, mid, mode, online):
+    def run(self, mid, mode, online, *, automatic=None):
         def started(directory):
             with self.lock:
                 self.current = directory
                 self.job['run'] = directory.name
+                if automatic:
+                    automatic.update(run=directory.name)
         try:
             directory = produce(self.root,mid,mode,online,on_start=started)
+            if automatic:
+                automatic.update(stage='verify',message='正在核验构建产物和独立评审记录')
             report = verify(directory)
+            if automatic:
+                automatic.check_result(directory,report)
             result = dict(state='success',report=report)
         except Exception as err:
             result = dict(state='failed',message=str(err))
         with self.lock:
             self.job.update(result)
-            self.job['ai_pending']=result['state']=='failed' and mid in self.assistant.auto
+            self.job['ai_pending']=not automatic and result['state']=='failed' and mid in self.assistant.auto
             run=self.job.get('run')
-        if result['state']=='failed':
+        # A batch authorizes the planned rows only. Never bill an extra log analysis.
+        if not automatic and result['state']=='failed':
             self.assistant.on_failure(mid,run)
             with self.lock:
                 if self.job.get('run')==run and self.job.get('mid')==mid:self.job['ai_pending']=False
+        return result
 
     def dispatch(self, q):
+        if str(q.get('action','')).startswith('auto_'):
+            return self.autopilot.dispatch(q)
         if str(q.get('action','')).startswith('prod_'):
             return self.production.dispatch(q)
         if str(q.get('action','')).startswith('ai_'):
             return self.assistant.dispatch(q)
         with self.lock:
             action, mid = q['action'], q.get('mid')
+            if action in ('build','save','restore','mesh_apply','mesh_remove'):
+                require(not self.autopilot.busy(None if action=='build' else mid),'自动制作进行中，请先停止或等待完成')
             if action=='convert':
                 from .interchange import convert
                 return convert(q['group'],q['document'],q.get('current'),q.get('animation'),q.get('selection'),q.get('png'))

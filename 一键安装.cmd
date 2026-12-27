@@ -1,0 +1,8 @@
+@echo off
+setlocal
+chcp 65001 >nul
+set "PSModulePath=%SystemRoot%\System32\WindowsPowerShell\v1.0\Modules"
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\install.ps1" %*
+set "result=%errorlevel%"
+if not "%result%"=="0" if "%~1"=="" pause
+exit /b %result%

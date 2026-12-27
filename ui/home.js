@@ -1,95 +1,91 @@
-function homeView() {
-  const groups = [
-    ['characters', '角色', 'hero'],
-    ['weapons', '武器', 'sword'],
-    ['armor', '护甲', 'armor'],
-    ['mobs', '生物', 'mob'],
-    ['items', '物品', 'gem'],
-    ['blocks', '方块', 'cube'],
-    ['recipes', '配方', 'grid']
-  ];
-  const counts = groups.map(([k, label, icon]) => ({
-    k, label, icon, n: Array.isArray(P && P[k]) ? P[k].length : 0
-  }));
-  const total = counts.reduce((s, g) => s + g.n, 0);
-  const doc = info.doctor || {};
-  const docOk = !!doc.ok;
-  const docMsg = doc.msg ? esc(doc.msg) : (docOk ? '构建工具链检测通过' : '尚未通过发布前检查，建议先运行检查');
-
-  const iso = (x, y, dx, dy, h, top, l, r, gl, gr) => {
-    const p = (a) => a.map((v) => v.join(',')).join(' ');
-    const g = gl ? `<polygon points="${p([[x - dx, y], [x, y + dy], [x, y + dy + 5], [x - dx, y + 5]])}" fill="${gl}"/>`
-      + `<polygon points="${p([[x, y + dy], [x + dx, y], [x + dx, y + 5], [x, y + dy + 5]])}" fill="${gr}"/>` : '';
-    return `<polygon points="${p([[x, y - dy], [x + dx, y], [x, y + dy], [x - dx, y]])}" fill="${top}" stroke="rgba(255,255,255,.08)" stroke-width=".6"/>`
-      + `<polygon points="${p([[x - dx, y], [x, y + dy], [x, y + dy + h], [x - dx, y + h]])}" fill="${l}"/>`
-      + `<polygon points="${p([[x, y + dy], [x + dx, y], [x + dx, y + h], [x, y + dy + h]])}" fill="${r}"/>${g}`;
-  };
-  const grass = (x, y, dx = 22, dy = 11, h = 19) => iso(x, y, dx, dy, h, '#70e1ac', '#3c332d', '#292320', '#49b586', '#2f8560');
-  const stone = (x, y, dx = 22, dy = 11, h = 16) => iso(x, y, dx, dy, h, '#4a525c', '#323841', '#232830');
-  const islandSvg = `<svg class="mfhome-svg" width="236" height="154" viewBox="0 0 240 156" aria-hidden="true">`
-    + `<defs><radialGradient id="mfhomeGlow" cx="50%" cy="55%" r="50%"><stop offset="0%" stop-color="#70e1ac" stop-opacity=".22"/><stop offset="65%" stop-color="#f2b35e" stop-opacity=".07"/><stop offset="100%" stop-color="#121416" stop-opacity="0"/></radialGradient></defs>`
-    + `<ellipse cx="120" cy="112" rx="92" ry="38" fill="url(#mfhomeGlow)"/>`
-    + stone(96, 114) + stone(140, 114) + stone(118, 125, 22, 11, 18)
-    + grass(118, 62) + grass(96, 73) + grass(140, 73) + grass(140, 54)
-    + grass(118, 84) + grass(96, 95) + grass(140, 95) + grass(118, 106)
-    + iso(96, 54, 6, 3, 19, '#8b6244', '#6d4a31', '#4d3321')
-    + iso(96, 39, 20, 10, 14, '#7de6b5', '#44ab7e', '#2a7554')
-    + iso(96, 28, 12, 6, 9, '#a8f5d1', '#56c292', '#358c65')
-    + `<polygon points="146,61 150,92 142,96" fill="#ffd996"/><polygon points="146,61 156,90 150,92" fill="#f2b35e"/><polygon points="146,61 142,96 137,90" fill="#c27d2d"/>`
-    + `<polygon points="159,75 156,93 151,93" fill="#f2b35e"/><polygon points="135,80 141,95 136,94" fill="#ffd996"/>`
-    + `<polygon points="142,35 146,53 140,55" fill="#b4f8d8"/><polygon points="142,35 149,52 146,53" fill="#70e1ac"/>`
-    + grass(196, 108, 14, 7, 13) + stone(42, 104, 11, 5.5, 10)
-    + `<rect x="44" y="106" width="3" height="3" fill="#70e1ac"/><rect x="176" y="42" width="4" height="4" fill="#f2b35e" opacity=".85"/>`
-    + `<rect x="60" y="34" width="3" height="3" fill="#70e1ac" opacity=".75"/><rect x="208" y="82" width="3" height="3" fill="#70e1ac" opacity=".6"/>`
-    + `</svg>`;
-
-  const statHtml = counts.map((g) => `<button type="button" class="mfhome-stat${g.n ? '' : ' mfhome-empty-stat'}" data-act="${g.n ? 'pick' : 'fresh'}" data-group="${g.k}"${g.n ? ' data-i="0"' : ''}>`
-    + `<span class="mfhome-stat-top">${ic(g.icon)}<span>${g.label}</span></span>`
-    + `<strong class="mfhome-stat-num">${g.n}</strong>`
-    + `<span class="mfhome-stat-sub">${g.n ? '打开' : '新建'}</span></button>`).join('');
-  const quickHtml = [...counts,{k:'food',label:'食物'}].map((g) => `<button type="button" class="mfhome-chip" data-act="fresh" data-group="${g.k}">${ic('plus')}<span>新建${g.label}</span></button>`).join('');
-
-  main.innerHTML = `<div class="mfhome">`
-    + `<div class="mfhome-hero"><div class="mfhome-hero-main">`
-    + `<div class="mfhome-eyebrow"><span class="mfhome-dot"></span>MINECRAFT 1.21.1  /  NEOFORGE 21.1.268</div>`
-    + `<h1 class="mfhome-title">${esc((P && P.name) || '未命名模组项目')}</h1>`
-    + `<div class="mfhome-meta"><span>版本 <b>${esc((P && P.version) || '-')}</b></span><span>ID <code>${esc((P && P.id) || '-')}</code></span><span>资源总数 <b>${total}</b></span></div>`
-    + `<div class="mfhome-actions"><button type="button" class="primary" data-act="test">${ic('play')}<span>构建并测试</span></button>`
-    + `<button type="button" class="mfhome-btn" data-act="add">${ic('plus')}<span>快速添加</span></button>`
-    + `<button type="button" class="mfhome-btn" data-act="settings">${ic('settings')}<span>项目设置</span></button></div></div>`
-    + `<div class="mfhome-art">${islandSvg}</div></div>`
-    + `<div class="mfhome-stats">${statHtml}</div>`
-    + `<div class="mfhome-grid"><div class="mfhome-col">`
-    + `<div class="mfhome-card"><div class="mfhome-head"><h2>${ic('plus')}快速制作</h2><button type="button" class="mfhome-link" data-act="add">添加资源</button></div><div class="mfhome-chips">${quickHtml}</div></div>`
-    + `<div class="mfhome-card"><div class="mfhome-head"><h2>${ic('history')}最近构建</h2><button type="button" class="mfhome-link" data-act="history">全部记录</button></div><div class="mfhome-runs"><p class="mfhome-msg">正在读取构建记录…</p></div></div>`
-    + `</div><div class="mfhome-col">`
-    + `<div class="mfhome-card"><div class="mfhome-head"><h2>${ic('check')}构建环境</h2><span class="mfhome-badge ${docOk ? 'mfhome-ok' : 'mfhome-warn'}">${docOk ? '就绪' : '待检查'}</span></div>`
-    + `<p class="mfhome-msg">${docMsg}</p><div class="mfhome-btns">`
-    + `<button type="button" class="mfhome-btn" data-act="check">${ic('check')}<span>发布前检查</span></button>`
-    + `<button type="button" class="mfhome-btn" data-act="env">${ic('hammer')}<span>环境配置</span></button>`
-    + `<button type="button" class="mfhome-btn" data-act="backups">${ic('folder')}<span>恢复配置</span></button></div></div>`
-    + `<div class="mfhome-card mfhome-ai"><div class="mfhome-head"><h2>${ic('hero')}多 AI 生产中心</h2><span class="mfhome-badge mfhome-amber">可选 · Foreman</span></div>`
-    + `<p class="mfhome-msg">拆分制作工单，分配给不同 AI。独立评审通过后，再由你确认写入。</p>`
-    + `<button type="button" class="mfhome-btn mfhome-ai-btn" data-act="production">${ic('flow')}<span>进入生产中心</span></button></div>`
-    + `</div></div></div>`;
-
-  const box = main.querySelector('.mfhome-runs');
-  const modes = { generate: '生成', test: '测试', build: '构建' };
-  Promise.resolve().then(() => api('history')).then((rows) => {
-    if (!box || !box.isConnected) return;
-    const list = Array.isArray(rows) ? rows.slice(0, 3) : [];
-    if (!list.length) { box.innerHTML = '<p class="mfhome-msg">暂无构建记录。建议先运行发布前检查，再构建并测试。</p>'; return; }
-    box.innerHTML = list.map((r) => {
-      const ok = r && r.state === 'success';
-      const rawRun = r && r.run != null ? String(r.run) : '';
-      const mode = esc(modes[r && r.mode] || (r && r.mode) || '构建');
-      const jar = r && r.jar ? `<span class="mfhome-jar" title="${esc(r.jar)}">${esc(r.jar)}</span>` : '';
-      return `<div class="mfhome-run"><div class="mfhome-run-main"><span class="mfhome-badge ${ok ? 'mfhome-ok' : 'mfhome-fail'}">${ok ? '成功' : '失败'}</span>`
-        + `<strong class="mfhome-run-id">${esc(rawRun || '-')}</strong><span class="mfhome-tag">${mode}</span><span class="mfhome-date">${esc((r && r.date) || '')}</span>${jar}</div>`
-        + (ok && jar ? btn('verify','校验','check','mfhome-btn','data-run="'+esc(rawRun)+'"') : '')
-        + `<button type="button" class="mfhome-btn mfhome-open" data-act="open" data-run="${esc(rawRun)}">${ic('folder')}<span>打开目录</span></button></div>`;
-    }).join('');
-  }).catch(() => { if (box && box.isConnected) box.innerHTML = '<p class="mfhome-msg">构建记录读取失败。</p>'; });
+'use strict';
+function homeView(){
+ const root=mid,doctor=info.doctor,library=projectLibrary();
+ const categories=['weapons','characters','items','blocks','mobs','armor','recipes'];
+ const shortcuts=[
+  ['wizard','wand','新手制作向导','从模板开始，制作第一个模组'],
+  ['production','flow','多 AI 自动制作','从需求、评审到构建测试'],
+  ['mesh','cube','模型与动作','导入 PMX、VMD 和贴图']
+ ];
+ main.innerHTML=`<div class="desk">
+  <div class="forgeHero">
+   <div class="forgeSky" aria-hidden="true"></div>
+   <div class="forgeCopy">
+    <div class="forgeEyebrow"><i></i> 当前项目 <span>/</span> <code>${esc(mid)}</code></div>
+    <h1>${esc(P.name)}</h1>
+    <p>v${esc(P.version)}<span>·</span>NeoForge 1.21.1<span>·</span>${library.length} 项资源</p>
+    <div class="forgeActions">${btn('add','添加资源','plus','primary')}${btn('test','构建并测试','play')}${bare('settings','settings','项目设置')}</div>
+   </div>
+  </div>
+  <div class="startGrid">${shortcuts.map(([action,ico,label,note])=>
+    `<button data-act="${action}"><span class="toolIcon">${ic(ico)}</span><span><b>${label}</b><small>${note}</small></span>${ic('right')}</button>`).join('')}</div>
+  <div class="deskGrid">
+   <div class="deskLibrary">
+    <div class="deskHead"><h2>资源库 <small>${library.length}</small></h2>${btn('commands','查找资源','search','plain')}</div>
+    <div id="shelves" aria-label="资源分类">${categories.map(g=>`<button data-shelf="${g}">${kinds[g]}<small>${P[g].length}</small></button>`).join('')}</div>
+    <div id="assets30"></div>
+   </div>
+   <div class="deskSide">
+    <div class="deskPanel">
+     <div class="deskHead"><h2>构建环境</h2><span class="readiness ${doctor.ok?'':'missing'}"><i></i>${doctor.ok?'就绪':'待配置'}</span></div>
+     <div class="envLine">${ic('tools')}<span>${doctor.java?'JDK 21':'需要 JDK 21'}</span><small>${doctor.ok?'Gradle 9.2.1':'尚未就绪'}</small></div>
+     <div class="envLine">${ic('cube')}<span>NeoForge</span><small>21.1.268</small></div>
+     <div class="deskButtons">${btn('env','环境配置','settings')}${btn('check','发布前检查','check')}</div>
+    </div>
+    <div class="deskPanel">
+     <div class="deskHead"><h2>最近构建</h2>${btn('history','全部记录','right','plain')}</div>
+     <div id="deskRuns">正在读取记录…</div>
+    </div>
+    <div class="deskLinks">${btn('backups','恢复配置','history','plain')}${btn('plugins','插件管理','plugin','plain')}</div>
+   </div>
+  </div></div>`;
+ function shelf(group,limit=8){
+  $$('#shelves button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.shelf===group)));
+  const items=library.filter(x=>x.group===group);
+  $('#assets30').innerHTML=`<div class="assetGrid">${items.slice(0,limit).map(x=>
+   `<button class="assetTile" data-act="pick" data-group="${group}" data-i="${x.index}" title="${esc(x.title+' · '+x.id)}">
+     <span class="assetArt">${x.icon}</span><span class="assetLabel"><b>${esc(x.title)}</b><small>${esc(x.id)}</small></span>
+    </button>`).join('')}
+    ${items.length<=limit?`<button class="assetTile addAsset" data-act="fresh" data-group="${group}">${ic('plus')}新增${kinds[group]}</button>`:''}
+   </div>${items.length>limit?'<button id="more30" class="plain">显示更多 · 还有 '+(items.length-limit)+' 项</button>':''}`;
+  const more=$('#more30');if(more)more.onclick=()=>shelf(group,limit+24);
+ }
+ $('#shelves').onclick=e=>{const g=e.target.closest('button')?.dataset.shelf;if(g)shelf(g);};
+ shelf(categories.find(g=>P[g].length)||'items');
+ const box=$('#deskRuns');
+ api('history').then(rows=>{
+  if(!box.isConnected||mid!==root)return;
+  box.innerHTML=rows.slice(0,3).map(r=>`<button class="run30 plain" data-act="history">
+    <span class="${r.state==='success'?'good':'danger'}">${ic(r.state==='success'?'tick':'x')}</span>
+    <span><b>${esc(modes[r.mode]||'构建')} · ${esc(r.run)}</b><small>${esc(r.date||'')}</small></span>${ic('right')}</button>`).join('')
+    ||`<div class="firstRun">${ic('file')}<span>还没有构建记录。<br>可先生成源码，无需安装 JDK。</span></div>${btn('generate','生成源码','code','makeSource')}`;
+ }).catch(()=>{if(box.isConnected)box.textContent='读取失败，请打开构建记录。';});
+ const desk=main.querySelector('.desk');
+ // Keep a project open on Home in sync if a background batch writes it.
+ async function refreshBatch(){
+  if(!desk.isConnected||mid!==root)return;
+  const job=await api('auto_status');
+  if(!desk.isConnected||mid!==root)return;
+  if(job.applied&&state.rev!==job.applied){
+   const current=await api('load');
+   if(!desk.isConnected||mid!==root||dirty)return;
+   if(current.rev!==state.rev){
+    apply(current);tree();homeView();return;
+   }
+  }
+  if(!['running','stopping'].includes(job.state)){
+   if(desk.querySelector('.liveProduction'))homeView();
+   return;
+  }
+  let link=desk.querySelector('.liveProduction');
+  if(!link){
+   link=document.createElement('button');
+   link.className='liveProduction';link.dataset.act='production';desk.prepend(link);
+  }
+  link.innerHTML=`${ic('flow')} 自动制作 · ${esc(job.message)} ${job.done}/${job.total} ${ic('right')}`;
+  setTimeout(()=>refreshBatch().catch(error),2400);
+ }
+ refreshBatch().catch(error);
 }
 
 async function backupView(){

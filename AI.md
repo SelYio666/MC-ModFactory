@@ -1,6 +1,8 @@
-# V2.9 AI 辅助制作
+# V3.0 AI 辅助制作
 
 ## 开始使用
+
+以下步骤适用于单项助手。多项制作、一次授权和评审见[多 AI 生产中心](PRODUCTION.md)。首次使用 Windows 可先按[安装说明](INSTALL.md)完成环境配置。
 
 1. 双击「启动 MC-ModFactory.cmd」。工作台需要 Python 3.11 或更新版本，编译模组还需要 JDK 21 和已初始化的 NeoForge 工具链。
 2. 保存手头的编辑，再点击顶栏「✦ AI 助手」。选择任务和 AI 引擎。如果有疑问，先从创建一把武器开始。
@@ -35,8 +37,11 @@
 | OpenCode | deepseek/deepseek-flash，plan 模式 |
 | Google Antigravity | 本机 agy，plan 模式 |
 | Codex CLI | gpt-6-astra，只读模式。具体可用性取决于账号 |
-| 豆包工作 | Foreman 的 doubao_work 固定文本入口，检查 Agent2API 的 3065 端口与账号 |
+| 豆包工作 · DeepSeek V4.1 Flash | 原有 `doubao_work` 入口 |
+| 豆包工作 · Kimi K3.2 Flash | `doubao_kimi`，仅接受 Foreman 返回模型标识 `person-kimi-k3-2-flash` |
 | 华为码道 | Foreman 的 dsh_codearts 固定文本入口，检查本机中继和登录 |
+
+这两个豆包工作入口要求本机 Foreman 已支持相应路由，Agent2API 的 3065 服务运行且豆包工作账号已授权。缺少 Kimi 入口时请先更新本机 Foreman 并检查账号。工作台不会将 Kimi 工单自动转给其他模型。
 
 列表按可检测的程序显示，缓存 60 秒。能检测到程序不代表账号或余额有效。提交失败不会自动更换供应商。诊断失败时先检查工单状态，避免重复发送。
 

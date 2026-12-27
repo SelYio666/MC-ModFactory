@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 from core.toolchain import wrapper_files
 from core.schema import require
 
-NAME = 'MC-ModFactory-2.9.0'
+NAME = 'MC-ModFactory-3.0.0'
 FILES = ROOT/'tools'/'release-files.txt'
 
 
@@ -39,7 +39,10 @@ def collect():
                 text = text.replace('\n','\r\n')
             raw = text.encode('utf8')
         files[name] = raw
-    require({'LICENSE','factory.py','README.md','gradlew','tools/release-files.txt',
+    require({'一键安装.cmd','tools/install.ps1','INSTALL.md','core/wizard.py','ui/wizard.css',
+             'ui/shell.css','ui/command.js','ui/forge.svg','ui/wizard.js','ui/autopilot.js','core/autopilot.py',
+             'tests/test_wizard30.py','tests/test_install30.py','tests/test_kimi30.py','tests/test_autopilot30.py',
+             'LICENSE','factory.py','README.md','gradlew','tools/release-files.txt',
              'projects/sunmint/project.json','core/extensions.py','core/pixels.py','ui/gear.js',
              'templates/FactoryMobs.java','templates/FactoryGear.java','templates/FactoryMobClient.java',
              'templates/FactorySmokeGear.java','PLUGINS.md','examples/aurora.json',

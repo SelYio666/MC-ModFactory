@@ -15,7 +15,7 @@
 
 分享时请遵守 [Minecraft EULA](https://www.minecraft.net/en-us/eula) 与 [Minecraft 使用指南](https://www.minecraft.net/en-us/usage-guidelines)。发布页面需注明项目维护者及有效联系渠道，并明确说明与 Mojang、Microsoft 的关系。
 
-## V2.9 外部服务与示例
+## V3.0 外部服务与示例
 
 星芽演示由本仓库的 core/starbud.py 在内存中生成，按仓库 MIT 许可提供。网格转换可以使用本机安装的 Pillow 将 JPEG、BMP、TGA 等贴图转为 PNG。用户导入的模型、动作、贴图分别遵循原授权。
 
